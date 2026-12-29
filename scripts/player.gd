@@ -7,7 +7,7 @@ extends CharacterBody3D
 @export var gamepad_look_speed: float = 2.2
 
 @onready var camera_pivot: Node3D = $CameraPivot
-@onready var touch_controls: Control = $"../HUD/TouchControls"
+@onready var touch_controls: TouchControls = $"../HUD/TouchControls"
 
 var camera_pitch: float = 0.0
 
