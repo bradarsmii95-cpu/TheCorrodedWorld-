@@ -1,3 +1,4 @@
+class_name TouchControls
 extends Control
 
 signal look_delta(delta: Vector2)
