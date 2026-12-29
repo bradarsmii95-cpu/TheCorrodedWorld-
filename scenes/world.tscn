@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 
@@ -14,6 +14,14 @@ background_color = Color(0.105, 0.12, 0.115, 1)
 ambient_light_source = 3
 ambient_light_color = Color(0.48, 0.52, 0.48, 1)
 ambient_light_energy = 0.65
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
+radius = 0.35
+height = 1.8
 
 [node name="World" type="Node3D"]
 
@@ -36,16 +44,16 @@ shape = SubResource("BoxShape_ground")
 mesh = SubResource("BoxMesh_ground")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 1, 5)
+position = Vector3(0, 0, 5)
 script = ExtResource("1_player")
 
 [node name="Body" type="MeshInstance3D" parent="Player"]
 position = Vector3(0, 0.9, 0)
-mesh = CapsuleMesh.new()
+mesh = SubResource("CapsuleMesh_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
 position = Vector3(0, 0.9, 0)
-shape = CapsuleShape3D.new()
+shape = SubResource("CapsuleShape_player")
 
 [node name="CameraPivot" type="Node3D" parent="Player"]
 position = Vector3(0, 1.6, 0)
