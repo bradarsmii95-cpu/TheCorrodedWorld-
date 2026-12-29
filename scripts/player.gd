@@ -10,8 +10,8 @@ var camera_pitch: float = -0.18
 
 func _physics_process(delta: float) -> void:
 	var input_vector := Vector2(
-		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+		Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
+		Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
 	).normalized()
 
 	var move_direction := global_transform.basis * Vector3(input_vector.x, 0.0, input_vector.y)
