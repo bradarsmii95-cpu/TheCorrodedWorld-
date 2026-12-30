@@ -1,7 +1,7 @@
 extends SceneTree
 
 const CITY_SCENE := "res://assets/city/city_map.glb"
-const REPORT_PATH := "user://city_mesh_report.txt"
+const REPORT_PATH := "res://build/city_mesh_report.txt"
 
 func _initialize() -> void:
 	call_deferred("_inspect")
@@ -112,6 +112,6 @@ func _inspect() -> void:
 		])
 	report.close()
 
-	print("CITY_INSPECT: mesh_count=", mesh_count, " report=", REPORT_PATH)
+	print("CITY_INSPECT: mesh_count=", mesh_count, " report=", ProjectSettings.globalize_path(REPORT_PATH))
 	print("CITY_INSPECT: root_transform=", city.transform, " combined_bounds=", combined)
 	quit(0)
