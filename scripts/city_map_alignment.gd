@@ -1,4 +1,6 @@
 extends Node3D
+
+const WorldLayout = preload("res://scripts/world_layout.gd")
 ## Centers the imported city model on the designated city start region and grounds it.
 
 @export var map_path: NodePath = NodePath("../CityMap")
