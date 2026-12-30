@@ -139,9 +139,14 @@ func _seat_buildings_on_platform(root: Node3D, platform_local_y: float) -> void:
 			found = true
 		if not found:
 			continue
-		# BuildingMesh nodes are direct children of CityMap. Move in CityMap-local
-		# units; global-position edits under a scaled GLB root amplify the offset.
-		building.position.y += platform_local_y - building_bounds.position.y
+		# Convert the required CityMap-local vertical shift to world space,
+		# then update the complete global transform. BuildingMesh nodes are nested
+		# below transformed GLB containers, so editing local position.y is unsafe.
+		var local_delta := platform_local_y - building_bounds.position.y
+		var world_delta := root.global_transform.basis * Vector3(0.0, local_delta, 0.0)
+		var building_transform := building.global_transform
+		building_transform.origin += world_delta
+		building.global_transform = building_transform
 		seated_count += 1
 	print(
 		"CityMapAlignment: seated ", seated_count,
