@@ -57,7 +57,7 @@ func _load_region(coordinate: Vector2i) -> void:
 	if region == null:
 		push_error("WorldPartition: region scene root must inherit Node3D.")
 		return
-	region.configure(coordinate, world_seed)
+	region.call("configure", coordinate, world_seed)
 	add_child(region)
 	_active_regions[coordinate] = region
 
