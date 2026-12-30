@@ -186,6 +186,7 @@ func _on_continue_pressed() -> void:
 	_show_menu(false)
 
 func _on_respawn_pressed() -> void:
+	_game_active = true
 	respawn_requested.emit()
 	_show_menu(false)
 
