@@ -36,7 +36,7 @@ class CorrodedUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
         return try {
             val contentUri = FileProvider.getUriForFile(
                 host,
-                host.packageName + ".updateprovider",
+                host.packageName + ".fileprovider",
                 apk
             )
             host.runOnUiThread {
