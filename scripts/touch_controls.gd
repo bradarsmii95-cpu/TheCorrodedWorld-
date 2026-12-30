@@ -4,6 +4,9 @@ extends Control
 signal look_delta(delta: Vector2)
 signal game_started
 signal respawn_requested
+signal jump_requested
+signal flight_toggled(enabled: bool)
+signal flight_vertical_changed(value: float)
 
 const CURRENT_VERSION := "0.1.10"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
@@ -26,11 +29,17 @@ var _release_request: HTTPRequest
 var _latest_apk_url := ""
 var _latest_version := ""
 var _game_active := false
+var _jump_button: Button
+var _flight_down_button: Button
+var _flight_mode := false
+var _last_jump_tap_msec := -1000
+const DOUBLE_TAP_WINDOW_MSEC := 350
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_build_menu_ui()
+	_build_action_buttons()
 	_build_update_request()
 	_show_menu(true)
 	queue_redraw()
@@ -120,6 +129,70 @@ func _build_menu_ui() -> void:
 	_menu_status.add_theme_color_override("font_color", Color(0.68, 0.72, 0.66, 1.0))
 	column.add_child(_menu_status)
 
+
+func _build_action_buttons() -> void:
+	_jump_button = Button.new()
+	_jump_button.name = "JumpButton"
+	_jump_button.text = "ПРЫЖОК"
+	_jump_button.anchor_left = 1.0
+	_jump_button.anchor_top = 1.0
+	_jump_button.anchor_right = 1.0
+	_jump_button.anchor_bottom = 1.0
+	_jump_button.offset_left = -142.0
+	_jump_button.offset_top = -142.0
+	_jump_button.offset_right = -24.0
+	_jump_button.offset_bottom = -24.0
+	_jump_button.z_index = 15
+	_jump_button.visible = false
+	_style_button(_jump_button, 17)
+	_jump_button.button_down.connect(_on_jump_button_down)
+	_jump_button.button_up.connect(_on_jump_button_up)
+	_jump_button.pressed.connect(_on_jump_button_pressed)
+	add_child(_jump_button)
+
+	_flight_down_button = Button.new()
+	_flight_down_button.name = "FlightDownButton"
+	_flight_down_button.text = "ВНИЗ"
+	_flight_down_button.anchor_left = 1.0
+	_flight_down_button.anchor_top = 1.0
+	_flight_down_button.anchor_right = 1.0
+	_flight_down_button.anchor_bottom = 1.0
+	_flight_down_button.offset_left = -270.0
+	_flight_down_button.offset_top = -142.0
+	_flight_down_button.offset_right = -152.0
+	_flight_down_button.offset_bottom = -24.0
+	_flight_down_button.z_index = 15
+	_flight_down_button.visible = false
+	_style_button(_flight_down_button, 17)
+	_flight_down_button.button_down.connect(func(): flight_vertical_changed.emit(-1.0))
+	_flight_down_button.button_up.connect(func(): flight_vertical_changed.emit(0.0))
+	add_child(_flight_down_button)
+
+func _on_jump_button_down() -> void:
+	if _flight_mode:
+		flight_vertical_changed.emit(1.0)
+
+func _on_jump_button_up() -> void:
+	if _flight_mode:
+		flight_vertical_changed.emit(0.0)
+
+func _on_jump_button_pressed() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_jump_tap_msec <= DOUBLE_TAP_WINDOW_MSEC:
+		_flight_mode = not _flight_mode
+		flight_toggled.emit(_flight_mode)
+		_last_jump_tap_msec = -1000
+		_update_action_button_labels()
+		return
+	_last_jump_tap_msec = now
+	if not _flight_mode:
+		jump_requested.emit()
+
+func _update_action_button_labels() -> void:
+	_jump_button.text = "ВВЕРХ" if _flight_mode else "ПРЫЖОК"
+	_flight_down_button.visible = _game_active and not _menu_overlay.visible and _flight_mode
+	flight_vertical_changed.emit(0.0)
+
 func _style_button(button: Button, font_size: int) -> void:
 	button.z_index = 31
 	button.add_theme_font_size_override("font_size", font_size)
@@ -167,9 +240,17 @@ func _build_update_request() -> void:
 func _show_menu(show: bool) -> void:
 	_menu_overlay.visible = show
 	_menu_button.visible = _game_active
+	_jump_button.visible = _game_active and not show
+	if not _game_active or show:
+		flight_vertical_changed.emit(0.0)
+	_flight_down_button.visible = _game_active and not show and _flight_mode
 	_continue_button.text = "Продолжить игру" if _game_active else "Начать игру"
 	if show:
 		movement = Vector2.ZERO
+		if show:
+			_flight_mode = false
+			flight_toggled.emit(false)
+			_update_action_button_labels()
 		_movement_touch = -1
 		_look_touch = -1
 		queue_redraw()
