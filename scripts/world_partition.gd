@@ -24,6 +24,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_update_streaming(false)
 
+func _exit_tree() -> void:
+	_save_active_regions()
+
 func _update_streaming(force: bool) -> void:
 	var center := WorldLayout.region_from_world(_player.global_position)
 	if not force and center == _last_center:
@@ -62,14 +65,23 @@ func _load_region(coordinate: Vector2i) -> void:
 	_active_regions[coordinate] = region
 
 func _unload_region(coordinate: Vector2i) -> void:
+	_save_region_state(coordinate)
 	var region: Node = _active_regions.get(coordinate)
 	if region != null:
-		if region.has_method("save_region_state"):
-			var saved: Variant = region.call("save_region_state")
-			if saved is bool and not saved:
-				push_warning("WorldPartition: failed to save " + WorldLayout.stable_region_id(coordinate))
 		region.queue_free()
 	_active_regions.erase(coordinate)
+
+func _save_active_regions() -> void:
+	for coordinate in _active_regions.keys():
+		_save_region_state(coordinate)
+
+func _save_region_state(coordinate: Vector2i) -> void:
+	var region: Node = _active_regions.get(coordinate)
+	if region == null or not region.has_method("save_region_state"):
+		return
+	var saved: Variant = region.call("save_region_state")
+	if saved is bool and not saved:
+		push_warning("WorldPartition: failed to save " + WorldLayout.stable_region_id(coordinate))
 
 func get_active_region_count() -> int:
 	return _active_regions.size()
