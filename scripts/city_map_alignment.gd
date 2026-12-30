@@ -17,6 +17,9 @@ func _align_city_map() -> void:
 		push_error("CityMapAlignment: imported city map node is missing.")
 		return
 
+	# Do not use global_transform here. During imported-scene initialization,
+	# Godot may still expose stale world transforms after changing the GLB root.
+	# Compose the actual local hierarchy from each mesh back to CityMap instead.
 	var local_bounds := _collect_root_local_bounds(city_map)
 	var tallest_building_height := _find_tallest_building_height(city_map)
 	if not local_bounds.has_volume() or local_bounds.size.y <= 0.001:
@@ -26,17 +29,10 @@ func _align_city_map() -> void:
 		push_error("CityMapAlignment: could not identify a BuildingMesh height.")
 		return
 
-	# Measure each imported BuildingMesh object independently. The current GLB's
-	# tallest building measures approximately 0.80006 source units; the target is 326 m.
 	var scale_factor := target_tallest_building_height / tallest_building_height
-	print("CityMapAlignment: source bounds=", local_bounds, " tallest=", tallest_building_height, " scale=", scale_factor)
-	city_map.scale = Vector3.ONE * scale_factor
-
-	# The GLB contains nested transformed nodes. Measure their combined bounds
-	# in CityMap-local space, then transform the combined AABB once at the root.
-	# This avoids repeated world-AABB expansion through nested GLB transforms.
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := local_bounds.get_center()
+	city_map.scale = Vector3.ONE * scale_factor
 	city_map.position = Vector3(
 		target.x - local_center.x * scale_factor,
 		WorldLayout.PLATFORM_TOP_Y - local_bounds.position.y * scale_factor,
@@ -44,23 +40,29 @@ func _align_city_map() -> void:
 	)
 	await get_tree().process_frame
 
-	# Uniform root scale and translation preserve the measured root-local bounds.
-	# Compute the final AABB directly to avoid GLTF's nested per-mesh world-AABB expansion.
+	# Root-local bounds are transformed exactly once by the uniform root scale
+	# and translation. No nested world AABBs are fed back into this calculation.
 	var final_bounds := AABB(
 		Vector3(
 			city_map.position.x + local_bounds.position.x * scale_factor,
-			WorldLayout.PLATFORM_TOP_Y,
+			city_map.position.y + local_bounds.position.y * scale_factor,
 			city_map.position.z + local_bounds.position.z * scale_factor
 		),
 		local_bounds.size * scale_factor
 	)
-	if not final_bounds.has_volume() or absf(final_bounds.position.y - WorldLayout.PLATFORM_TOP_Y) > 0.05:
-		push_error("CityMapAlignment: calculated platform alignment is invalid; bottom Y=%f" % final_bounds.position.y)
+	var bottom_error := absf(final_bounds.position.y - WorldLayout.PLATFORM_TOP_Y)
+	if not final_bounds.has_volume() or bottom_error > 0.05:
+		push_error(
+			"CityMapAlignment: platform alignment failed; calculated bottom Y=%f, platform top Y=%f"
+			% [final_bounds.position.y, WorldLayout.PLATFORM_TOP_Y]
+		)
 		return
 
+	var building_count := _count_building_groups(city_map)
 	_add_building_collisions(city_map)
 	print(
-		"CityMapAlignment: tallest building=", tallest_building_height,
+		"CityMapAlignment: seated buildings=", building_count,
+		", tallest building=", tallest_building_height,
 		" source units -> ", target_tallest_building_height, "m",
 		", scale factor=", scale_factor,
 		", city bounds=", final_bounds.size,
@@ -73,18 +75,29 @@ func _align_city_map() -> void:
 	if player != null and player.has_method("set_spawn_position"):
 		player.call("set_spawn_position", Vector3(target.x, 0.0, target.z))
 
+func _transform_to_root_local(node: Node3D, root: Node3D) -> Transform3D:
+	var relative := Transform3D.IDENTITY
+	var current: Node = node
+	while current != null and current != root:
+		if current is Node3D:
+			relative = (current as Node3D).transform * relative
+		current = current.get_parent()
+	return relative
+
 func _collect_root_local_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
 	var found := false
 	var nodes: Array[Node] = [root]
-	var inverse_root := root.global_transform.affine_inverse()
 	while not nodes.is_empty():
 		var node: Node = nodes.pop_back()
 		for child in node.get_children():
 			nodes.append(child)
-		if node is MeshInstance3D and node.mesh != null:
+		if node is MeshInstance3D:
 			var mesh_node := node as MeshInstance3D
-			var bounds: AABB = mesh_node.mesh.get_aabb() * (inverse_root * mesh_node.global_transform)
+			if mesh_node.mesh == null:
+				continue
+			var relative := _transform_to_root_local(mesh_node, root)
+			var bounds: AABB = mesh_node.mesh.get_aabb() * relative
 			combined = bounds if not found else combined.merge(bounds)
 			found = true
 	return combined if found else AABB()
@@ -92,18 +105,19 @@ func _collect_root_local_bounds(root: Node3D) -> AABB:
 func _find_tallest_building_height(root: Node3D) -> float:
 	var building_bounds: Dictionary = {}
 	var nodes: Array[Node] = [root]
-	var inverse_root := root.global_transform.affine_inverse()
 	while not nodes.is_empty():
 		var node: Node = nodes.pop_back()
 		for child in node.get_children():
 			nodes.append(child)
-		if node is not MeshInstance3D or (node as MeshInstance3D).mesh == null:
+		if node is not MeshInstance3D:
 			continue
 		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null:
+			continue
 		var building := mesh_node.get_parent()
 		if building == null or not building.name.begins_with("BuildingMesh"):
 			continue
-		var bounds: AABB = mesh_node.mesh.get_aabb() * (inverse_root * mesh_node.global_transform)
+		var bounds: AABB = mesh_node.mesh.get_aabb() * _transform_to_root_local(mesh_node, root)
 		if building_bounds.has(building):
 			building_bounds[building] = (building_bounds[building] as AABB).merge(bounds)
 		else:
@@ -113,18 +127,26 @@ func _find_tallest_building_height(root: Node3D) -> float:
 		tallest = maxf(tallest, (value as AABB).size.y)
 	return tallest
 
-func _add_building_collisions(root: Node3D) -> void:
-	# Build collision bodies as siblings under CityMap. This preserves every
-	# imported mesh transform and avoids relying on MeshInstance3D helper nodes.
+func _count_building_groups(root: Node3D) -> int:
+	var groups := {}
 	var nodes: Array[Node] = [root]
-	var collision_count := 0
-	var skipped_count := 0
-	var inverse_root := root.global_transform.affine_inverse()
 	while not nodes.is_empty():
 		var node: Node = nodes.pop_back()
 		for child in node.get_children():
 			nodes.append(child)
-		if not node is MeshInstance3D:
+		if node.name.begins_with("BuildingMesh"):
+			groups[node.get_instance_id()] = true
+	return groups.size()
+
+func _add_building_collisions(root: Node3D) -> void:
+	var nodes: Array[Node] = [root]
+	var collision_count := 0
+	var skipped_count := 0
+	while not nodes.is_empty():
+		var node: Node = nodes.pop_back()
+		for child in node.get_children():
+			nodes.append(child)
+		if node is not MeshInstance3D:
 			continue
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
@@ -137,7 +159,7 @@ func _add_building_collisions(root: Node3D) -> void:
 		body.name = "CityCollision_%03d" % collision_count
 		body.collision_layer = 1
 		body.collision_mask = 1
-		body.transform = inverse_root * mesh_instance.global_transform
+		body.transform = _transform_to_root_local(mesh_instance, root)
 		var collision := CollisionShape3D.new()
 		collision.name = "CollisionShape3D"
 		collision.shape = shape
@@ -146,6 +168,5 @@ func _add_building_collisions(root: Node3D) -> void:
 		collision_count += 1
 	print(
 		"CityMapAlignment: static collision bodies=", collision_count,
-		", meshes skipped=", skipped_count,
-		", source meshes inspected; platform top Y=", WorldLayout.PLATFORM_TOP_Y
+		", meshes skipped=", skipped_count
 	)
