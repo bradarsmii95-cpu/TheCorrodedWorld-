@@ -1,5 +1,9 @@
 name: Android APK
 
+concurrency:
+  group: android-release
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -88,6 +92,14 @@ jobs:
 
       - name: Prepare project
         run: godot --headless --editor --path . --quit
+
+      - name: Smoke-test world alignment and collision setup
+        run: |
+          set -eu
+          godot --headless --path . --quit-after 5 2>&1 | tee build/world-smoke-test.log
+          grep -q "seated " build/world-smoke-test.log
+          grep -q "static collision bodies=" build/world-smoke-test.log
+          grep -q "city bottom Y=0" build/world-smoke-test.log
 
       - name: Export signed Release APK and verify it
         env:
