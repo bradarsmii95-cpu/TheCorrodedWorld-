@@ -22,6 +22,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Download city map asset
+        run: |
+          set -eu
+          mkdir -p assets/city
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
+            -o assets/city/city_map.glb
+          test "$(stat -c '%s' assets/city/city_map.glb)" = "36496268"
+          echo "da695772f33471aeaa9a7119f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  assets/city/city_map.glb" | sha256sum -c -
+
       - name: Install Android build dependencies
         run: |
           apt-get update
@@ -92,7 +102,6 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="corrodedworld"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
           godot --headless --path . --export-release "Android" build/TheCorrodedWorld-release.apk
-          # Re-sign with all Android signature schemes, including v1 for OEM installer compatibility.
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" sign --verbose --ks "$RELEASE_KEYSTORE" --ks-key-alias corrodedworld --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true build/TheCorrodedWorld-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose --print-certs build/TheCorrodedWorld-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/zipalign" -c -P 16 -v 4 build/TheCorrodedWorld-release.apk
