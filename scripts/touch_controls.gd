@@ -8,7 +8,7 @@ signal jump_requested
 signal flight_toggled(enabled: bool)
 signal flight_vertical_changed(value: float)
 
-const CURRENT_VERSION := "0.1.10"
+const CURRENT_VERSION := "0.1.11"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
