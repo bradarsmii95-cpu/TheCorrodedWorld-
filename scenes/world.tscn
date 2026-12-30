@@ -36,7 +36,7 @@ shadow_enabled = true
 
 [node name="CityMap" parent="." instance=ExtResource("9_city_map")]
 
-[node name="CityMapAlignment" type="Node" parent="."]
+[node name="CityMapAlignment" type="Node3D" parent="."]
 script = ExtResource("10_map_alignment")
 
 [node name="Player" type="CharacterBody3D" parent="."]
