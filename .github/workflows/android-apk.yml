@@ -64,7 +64,22 @@ jobs:
           test -n "$ANDROID_KEYSTORE_BASE64"
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           RELEASE_KEYSTORE="$HOME/.android/corrodedworld-release.keystore"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RELEASE_KEYSTORE"
+          CLEAN_BASE64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')"
+          BASE64_LENGTH="${#CLEAN_BASE64}"
+          INVALID_COUNT="$(printf '%s' "$CLEAN_BASE64" | LC_ALL=C tr -d 'A-Za-z0-9+/=' | wc -c)"
+          echo "Keystore Base64 length: $BASE64_LENGTH"
+          echo "Keystore Base64 length modulo 4: $((BASE64_LENGTH % 4))"
+          echo "Keystore Base64 invalid-character count: $INVALID_COUNT"
+          if [ "$INVALID_COUNT" -ne 0 ]; then
+            echo "Invalid character byte values (hex, without revealing secret content):"
+            printf '%s' "$CLEAN_BASE64" | LC_ALL=C tr -cd -c 'A-Za-z0-9+/=' | od -An -tx1
+            exit 1
+          fi
+          if [ $((BASE64_LENGTH % 4)) -ne 0 ]; then
+            echo "Base64 length is not divisible by 4; the secret is likely truncated."
+            exit 1
+          fi
+          printf '%s' "$CLEAN_BASE64" | base64 --decode > "$RELEASE_KEYSTORE"
           test -s "$RELEASE_KEYSTORE"
           keytool -list -keystore "$RELEASE_KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias corrodedworld >/dev/null
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RELEASE_KEYSTORE"
