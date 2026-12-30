@@ -1,10 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/world_region.gd" id="1_region"]
-[ext_resource type="Script" path="res://scripts/city_blockout.gd" id="2_blockout"]
 
 [node name="CityRegion" type="Node3D"]
 script = ExtResource("1_region")
-
-[node name="InitialStreetBlockout" type="Node3D" parent="."]
-script = ExtResource("2_blockout")

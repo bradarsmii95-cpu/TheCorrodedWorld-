@@ -6,6 +6,7 @@ extends Node3D
 @export_range(0, 5, 1) var load_radius: int = 1
 @export var world_seed: int = 20261230
 @export var city_region_scene: PackedScene
+@export var city_start_region_scene: PackedScene
 @export var peripheral_region_scene: PackedScene
 
 var _player: Node3D
@@ -42,8 +43,13 @@ func _update_streaming(force: bool) -> void:
 			_unload_region(coordinate)
 
 func _load_region(coordinate: Vector2i) -> void:
-	var in_city := WorldLayout.is_city_region(coordinate)
-	var packed_scene := city_region_scene if in_city else peripheral_region_scene
+	var packed_scene: PackedScene
+	if not WorldLayout.is_city_region(coordinate):
+		packed_scene = peripheral_region_scene
+	elif coordinate == Vector2i.ZERO and city_start_region_scene != null:
+		packed_scene = city_start_region_scene
+	else:
+		packed_scene = city_region_scene
 	if packed_scene == null:
 		push_warning("WorldPartition: region scene is not assigned; skipped " + WorldLayout.stable_region_id(coordinate))
 		return
@@ -58,7 +64,6 @@ func _load_region(coordinate: Vector2i) -> void:
 func _unload_region(coordinate: Vector2i) -> void:
 	var region: Node = _active_regions.get(coordinate)
 	if region != null:
-		# Persistent state must be committed before a region is freed.
 		if region.has_method("save_region_state"):
 			region.call("save_region_state")
 		region.queue_free()

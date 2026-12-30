@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/world_layout.gd" id="4_layout"]
 [ext_resource type="PackedScene" path="res://scenes/city_region.tscn" id="5_city_region"]
 [ext_resource type="PackedScene" path="res://scenes/peripheral_region.tscn" id="6_periphery"]
+[ext_resource type="PackedScene" path="res://scenes/city_start_region.tscn" id="7_city_start"]
 
 [sub_resource type="BoxShape3D" id="BoxShape_ground"]
 size = Vector3(120, 1, 220)
@@ -73,3 +74,4 @@ script = ExtResource("2_touch")
 script = ExtResource("3_partition")
 city_region_scene = ExtResource("5_city_region")
 peripheral_region_scene = ExtResource("6_periphery")
+city_start_region_scene = ExtResource("7_city_start")
