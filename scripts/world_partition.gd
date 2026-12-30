@@ -19,6 +19,12 @@ func _ready() -> void:
 		push_error("WorldPartition: player_path must point to a Node3D player.")
 		set_process(false)
 		return
+	set_process(false)
+
+func start_world() -> void:
+	if _player == null:
+		return
+	set_process(true)
 	_update_streaming(true)
 
 func _process(_delta: float) -> void:
