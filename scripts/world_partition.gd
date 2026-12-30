@@ -46,7 +46,7 @@ func _load_region(coordinate: Vector2i) -> void:
 	var packed_scene: PackedScene
 	if not WorldLayout.is_city_region(coordinate):
 		packed_scene = peripheral_region_scene
-	elif coordinate == Vector2i.ZERO and city_start_region_scene != null:
+	elif coordinate == WorldLayout.CITY_START_REGION and city_start_region_scene != null:
 		packed_scene = city_start_region_scene
 	else:
 		packed_scene = city_region_scene
@@ -65,7 +65,9 @@ func _unload_region(coordinate: Vector2i) -> void:
 	var region: Node = _active_regions.get(coordinate)
 	if region != null:
 		if region.has_method("save_region_state"):
-			region.call("save_region_state")
+			var saved: Variant = region.call("save_region_state")
+			if saved is bool and not saved:
+				push_warning("WorldPartition: failed to save " + WorldLayout.stable_region_id(coordinate))
 		region.queue_free()
 	_active_regions.erase(coordinate)
 

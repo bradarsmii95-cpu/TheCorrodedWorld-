@@ -4,6 +4,7 @@ extends Node3D
 
 const REGION_FLOOR_SIZE: float = 200.0
 const FLOOR_THICKNESS: float = 0.2
+const RegionStateStore = preload("res://scripts/region_state_store.gd")
 
 var region_coordinate: Vector2i = Vector2i.ZERO
 var district_coordinate: Vector2i = Vector2i.ZERO
@@ -11,6 +12,7 @@ var region_id: String = ""
 var district_id: String = ""
 var is_city: bool = true
 var world_seed: int = 0
+var region_state: Dictionary = {}
 
 func configure(region: Vector2i, seed_value: int) -> void:
 	region_coordinate = region
@@ -19,7 +21,14 @@ func configure(region: Vector2i, seed_value: int) -> void:
 	region_id = WorldLayout.stable_region_id(region)
 	district_id = WorldLayout.stable_district_id(district_coordinate) if is_city else "periphery"
 	world_seed = hash("%d:%d:%d" % [seed_value, region.x, region.y])
+	region_state = RegionStateStore.load_region(region_id)
 	position = WorldLayout.region_origin(region)
+
+func save_region_state() -> bool:
+	if region_id.is_empty():
+		push_warning("WorldRegion: cannot save before configure().")
+		return false
+	return RegionStateStore.save_region(region_id, region_state)
 
 func _ready() -> void:
 	_create_region_floor()

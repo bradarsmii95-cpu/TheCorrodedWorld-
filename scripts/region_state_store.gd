@@ -1,5 +1,5 @@
 extends RefCounted
-## Small persistence boundary for region-owned state.
+## Persistence boundary for region-owned state.
 ## Systems save only their region payload; this service owns file paths and JSON encoding.
 
 const SAVE_ROOT := "user://world/regions/"
@@ -8,7 +8,6 @@ static func save_region(region_id: String, payload: Dictionary) -> bool:
 	if region_id.is_empty() or region_id.contains("/") or region_id.contains("\\"):
 		push_error("RegionStateStore: invalid region ID.")
 		return false
-	var absolute_dir := ProjectSettings.globalize_path(SAVE_ROOT)
 	var directory := DirAccess.open("user://")
 	if directory == null:
 		return false
@@ -19,7 +18,9 @@ static func save_region(region_id: String, payload: Dictionary) -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify(payload))
-	return file.get_error() == OK
+	var write_error := file.get_error()
+	file.close()
+	return write_error == OK
 
 static func load_region(region_id: String) -> Dictionary:
 	if region_id.is_empty() or region_id.contains("/") or region_id.contains("\\"):
@@ -31,4 +32,5 @@ static func load_region(region_id: String) -> Dictionary:
 	if file == null:
 		return {}
 	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
 	return parsed if parsed is Dictionary else {}

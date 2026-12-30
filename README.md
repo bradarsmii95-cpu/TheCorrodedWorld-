@@ -4,13 +4,13 @@ A clean-start 3D Android game project built with Godot 4.8 (GDScript).
 
 ## World foundation
 
-- Unique city footprint: **20 × 20 km (400 km²)**, centered on world origin.
+- Unique city footprint: **20 × 20 km (400 km²)**, bounded by coordinates -10,000 m..+10,000 m on both horizontal axes.
 - Spatial hierarchy: **20 × 20 districts**; each district is **1 × 1 km** and contains **5 × 5 blocks**.
 - A block is also the streaming region: **200 × 200 m**.
+- City region coordinates are stable grid indices from 0 to 99; region 50,50 is the initial street.
 - Only a neighborhood around the player is kept instantiated. Distant regions are released.
-- Region and district IDs are derived from world coordinates and remain stable across sessions.
 - The city boundary is not a world boundary. Regions outside the unique city use a separate peripheral scene path and continue outward; there is no wraparound or opposite-edge teleport.
-- Region-owned persistent data is stored separately from scene instances through the region state store.
+- Region-owned dictionaries load from and save to separate JSON files when region scenes are loaded and unloaded.
 - Shared metric scale and coordinate conversion rules live in one place.
 
 ## Architecture rules
@@ -28,8 +28,8 @@ A clean-start 3D Android game project built with Godot 4.8 (GDScript).
 
 ## Current milestone
 
-The grid, stable region identity, streaming lifecycle, separate city/periphery scene paths, and region persistence boundary are established. The initial street remains a small blockout inside the city. District/building content and the actual procedural peripheral compositions are developed incrementally on top of these contracts.
+The grid, stable region identity, streaming lifecycle, separate city/periphery scene paths, and region-state save/load lifecycle are established. The initial street remains a small blockout inside the city. District/building content and the actual procedural peripheral compositions are still future work.
 
 ## Build
 
-Every push to `main` starts the Android build workflow.
+Every push to `main` starts the Android build workflow. The release page publishes a directly downloadable APK; the Actions artifact is retained as a secondary CI copy.
