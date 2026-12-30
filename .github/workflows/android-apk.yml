@@ -34,7 +34,7 @@ jobs:
       - name: Install download utility
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends curl ca-certificates jq
+          apt-get install -y --no-install-recommends curl ca-certificates jq zip
 
       - name: Download city map asset
         run: |
@@ -158,12 +158,17 @@ jobs:
             exit 1
           fi
           test -s build/TheCorrodedWorld-release.apk
+          zip -9 -j build/TheCorrodedWorld-release.zip build/TheCorrodedWorld-release.apk
+          unzip -t build/TheCorrodedWorld-release.zip >/dev/null
+          test -s build/TheCorrodedWorld-release.zip
 
       - name: Upload signed APK using the previously working GitHub download format
         uses: actions/upload-artifact@v4
         with:
           name: TheCorrodedWorld-release-apk
-          path: build/TheCorrodedWorld-release.apk
+          path: |
+            build/TheCorrodedWorld-release.apk
+            build/TheCorrodedWorld-release.zip
           if-no-files-found: error
           compression-level: 6
           retention-days: 14
@@ -187,6 +192,9 @@ jobs:
           APK="build/TheCorrodedWorld-release.apk"
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
           APK_SIZE="$(stat -c '%s' "$APK")"
+          ZIP="build/TheCorrodedWorld-release.zip"
+          ZIP_SHA256="$(sha256sum "$ZIP" | awk '{print $1}')"
+          ZIP_SIZE="$(stat -c '%s' "$ZIP")"
           VERSION="${{ steps.app_version.outputs.value }}"
           RELEASE_ID="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/tags/latest" | jq -r '.id')"
           test -n "$RELEASE_ID"
@@ -214,14 +222,20 @@ jobs:
             --data-binary @"$APK" \
             "https://uploads.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/$RELEASE_ID/assets?name=TheCorrodedWorld-release.apk" >/dev/null
 
+          curl -fsSL --retry 3 --retry-delay 2 -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/zip" \
+            --data-binary @"$ZIP" \
+            "https://uploads.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/$RELEASE_ID/assets?name=TheCorrodedWorld-release.zip" >/dev/null
+
           VERIFIED=0
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
             RELEASE_ASSETS="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/$RELEASE_ID/assets")"
-            if printf '%s' "$RELEASE_ASSETS" | jq -e --arg digest "sha256:$APK_SHA256" --argjson size "$APK_SIZE" '
-              length == 1 and
-              .[0].name == "TheCorrodedWorld-release.apk" and
-              .[0].size == $size and
-              .[0].digest == $digest
+            if printf '%s' "$RELEASE_ASSETS" | jq -e --arg apk_digest "sha256:$APK_SHA256" --argjson apk_size "$APK_SIZE" --arg zip_digest "sha256:$ZIP_SHA256" --argjson zip_size "$ZIP_SIZE" '
+              length == 2 and
+              ([.[] | select(.name == "TheCorrodedWorld-release.apk" and .size == $apk_size and .digest == $apk_digest)] | length) == 1 and
+              ([.[] | select(.name == "TheCorrodedWorld-release.zip" and .size == $zip_size and .digest == $zip_digest)] | length) == 1
             ' >/dev/null; then
               VERIFIED=1
               break
@@ -229,10 +243,12 @@ jobs:
             sleep 3
           done
           if [ "$VERIFIED" -ne 1 ]; then
-            echo "Published release asset does not match the APK built by this workflow."
+            echo "Published APK and ZIP assets do not match the files built by this workflow."
             printf '%s' "$RELEASE_ASSETS" | jq .
             exit 1
           fi
           echo "Verified release APK SHA-256: $APK_SHA256"
           echo "Verified release APK size: $APK_SIZE bytes"
-          echo "The release contains exactly one asset: TheCorrodedWorld-release.apk"
+          echo "Verified release ZIP SHA-256: $ZIP_SHA256"
+          echo "Verified release ZIP size: $ZIP_SIZE bytes"
+          echo "The release contains exactly the APK and compressed ZIP."
