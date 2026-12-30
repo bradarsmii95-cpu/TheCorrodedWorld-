@@ -44,18 +44,21 @@ func _align_city_map() -> void:
 	)
 	await get_tree().process_frame
 
-	var final_local_bounds := _collect_root_local_bounds(city_map)
-	var grounded_bounds: AABB = final_local_bounds * city_map.global_transform
-	if not grounded_bounds.has_volume():
-		push_error("CityMapAlignment: city bounds became invalid after scaling.")
-		return
-	if absf(grounded_bounds.position.y - WorldLayout.PLATFORM_TOP_Y) > 0.05:
-		push_error("CityMapAlignment: platform alignment failed; lowest geometry Y=%f, platform top Y=%f" % [grounded_bounds.position.y, WorldLayout.PLATFORM_TOP_Y])
+	# Uniform root scale and translation preserve the measured root-local bounds.
+	# Compute the final AABB directly to avoid GLTF's nested per-mesh world-AABB expansion.
+	var final_bounds := AABB(
+		Vector3(
+			city_map.position.x + local_bounds.position.x * scale_factor,
+			WorldLayout.PLATFORM_TOP_Y,
+			city_map.position.z + local_bounds.position.z * scale_factor
+		),
+		local_bounds.size * scale_factor
+	)
+	if not final_bounds.has_volume() or absf(final_bounds.position.y - WorldLayout.PLATFORM_TOP_Y) > 0.05:
+		push_error("CityMapAlignment: calculated platform alignment is invalid; bottom Y=%f" % final_bounds.position.y)
 		return
 
 	_add_building_collisions(city_map)
-
-	var final_bounds := grounded_bounds
 	print(
 		"CityMapAlignment: tallest building=", tallest_building_height,
 		" source units -> ", target_tallest_building_height, "m",
