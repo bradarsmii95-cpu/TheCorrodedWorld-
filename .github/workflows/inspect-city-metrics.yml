@@ -40,13 +40,13 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --path . --script res://tools/inspect_city_map.gd 2>&1 | tee build/city-mesh-report.log
-          test -s "$HOME/.local/share/godot/app_userdata/The Corroded World/city_mesh_report.txt" || find . -name city_mesh_report.txt -print
+          test -s build/city_mesh_report.txt
       - name: Upload geometry report
         uses: actions/upload-artifact@v4
         with:
           name: city-glb-metric-report
           path: |
             build/city-mesh-report.log
-            /github/home/.local/share/godot/app_userdata/The Corroded World/city_mesh_report.txt
+            build/city_mesh_report.txt
           if-no-files-found: warn
           compression-level: 6
