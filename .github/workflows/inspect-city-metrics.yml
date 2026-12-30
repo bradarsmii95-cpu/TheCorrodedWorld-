@@ -1,0 +1,44 @@
+name: Inspect City GLB Metrics
+
+on:
+  push:
+    branches: [city-metric-diagnostics]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-city:
+    name: Import and measure city geometry
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download exact city GLB used by the game
+        run: |
+          set -eu
+          mkdir -p assets/city
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
+            -o assets/city/city_map.glb
+          test "$(stat -c '%s' assets/city/city_map.glb)" = "36496268"
+          echo "da695772f33471aeaa9a7119f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  assets/city/city_map.glb" | sha256sum -c -
+      - name: Import Godot resources
+        run: godot --headless --editor --path . --quit
+      - name: Measure imported mesh bounds
+        run: |
+          mkdir -p build
+          godot --headless --path . --script res://tools/inspect_city_map.gd 2>&1 | tee build/city-mesh-report.log
+          test -s "$HOME/.local/share/godot/app_userdata/The Corroded World/city_mesh_report.txt" || find . -name city_mesh_report.txt -print
+      - name: Upload geometry report
+        uses: actions/upload-artifact@v4
+        with:
+          name: city-glb-metric-report
+          path: |
+            build/city-mesh-report.log
+            /github/home/.local/share/godot/app_userdata/The Corroded World/city_mesh_report.txt
+          if-no-files-found: warn
+          compression-level: 6
