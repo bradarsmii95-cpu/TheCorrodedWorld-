@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -96,3 +96,14 @@ jobs:
           path: build/TheCorrodedWorld-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish latest APK for in-game updates
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Android build
+          prerelease: true
+          make_latest: false
+          files: build/TheCorrodedWorld-release.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
