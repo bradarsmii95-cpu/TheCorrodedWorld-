@@ -14,6 +14,7 @@ var camera_pitch: float = 0.0
 var _game_active := false
 var _flight_mode := false
 var _flight_vertical_input := 0.0
+var _run_mode := false
 
 func _ready() -> void:
 	touch_controls.look_delta.connect(_on_touch_look)
@@ -45,6 +46,12 @@ func jump() -> void:
 	if _game_active and not _flight_mode and is_on_floor():
 		velocity.y = sqrt(2.0 * gravity * 0.45)
 
+func set_run_mode(enabled: bool) -> void:
+	_run_mode = enabled
+
+func set_touch_sensitivity(value: float) -> void:
+	touch_sensitivity = clampf(value, 0.001, 0.012)
+
 func set_flight_mode(enabled: bool) -> void:
 	_flight_mode = enabled
 	_flight_vertical_input = 0.0
@@ -72,8 +79,9 @@ func _physics_process(delta: float) -> void:
 	move_direction.y = 0.0
 	move_direction = move_direction.normalized()
 
-	velocity.x = move_direction.x * move_speed
-	velocity.z = move_direction.z * move_speed
+	var horizontal_speed := move_speed * (2.0 if _run_mode else 1.0)
+	velocity.x = move_direction.x * horizontal_speed
+	velocity.z = move_direction.z * horizontal_speed
 
 	if _flight_mode:
 		velocity.y = _flight_vertical_input * move_speed
