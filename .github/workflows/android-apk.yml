@@ -42,6 +42,24 @@ jobs:
           wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_release.perfetto.apk -O "$TEMPLATE_DIR/android_release.apk"
           printf "4.8.stable" > "$TEMPLATE_DIR/version.txt"
 
+      - name: Install Godot Android Gradle build template
+        run: |
+          set -eu
+          SOURCE_ZIP="$RUNNER_TEMP/godot-android-source.zip"
+          SOURCE_DIR="$RUNNER_TEMP/godot-android-source"
+          wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_source.perfetto.zip -O "$SOURCE_ZIP"
+          mkdir -p "$SOURCE_DIR" android/build
+          unzip -q "$SOURCE_ZIP" -d "$SOURCE_DIR"
+          TEMPLATE_ROOT="$(find "$SOURCE_DIR" -type f -name settings.gradle -o -name settings.gradle.kts | head -n 1 | xargs -r dirname)"
+          if [ -z "$TEMPLATE_ROOT" ]; then
+            echo "Could not locate Godot Android Gradle template."
+            find "$SOURCE_DIR" -maxdepth 4 -type f | head -80
+            exit 1
+          fi
+          cp -a "$TEMPLATE_ROOT"/. android/build/
+          test -f android/build/settings.gradle -o -f android/build/settings.gradle.kts
+          test -f android/build/app/build.gradle
+
       - name: Configure Godot Android export
         run: |
           mkdir -p "$HOME/.config/godot" build
@@ -87,6 +105,15 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
           godot --headless --path . --export-release "Android" build/TheCorrodedWorld-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/TheCorrodedWorld-release.apk
+          AUTHORITIES="$("$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree build/TheCorrodedWorld-release.apk --file AndroidManifest.xml | sed -n 's/.*android:authorities.*="\\([^"]*\\)".*/\\1/p')"
+          test -n "$AUTHORITIES"
+          TOTAL_AUTHORITIES="$(printf '%s\\n' "$AUTHORITIES" | sed '/^$/d' | wc -l)"
+          UNIQUE_AUTHORITIES="$(printf '%s\\n' "$AUTHORITIES" | sed '/^$/d' | sort -u | wc -l)"
+          if [ "$TOTAL_AUTHORITIES" -ne "$UNIQUE_AUTHORITIES" ]; then
+            echo "Duplicate Android provider authorities detected:"
+            printf '%s\\n' "$AUTHORITIES"
+            exit 1
+          fi
           test -s build/TheCorrodedWorld-release.apk
 
       - name: Upload Release APK
