@@ -2,6 +2,9 @@ extends Node3D
 ## Runtime container for one 200 x 200 meter world region.
 ## Geometry/content is attached beneath this node; persistent state is stored by region ID.
 
+const REGION_FLOOR_SIZE: float = 200.0
+const FLOOR_THICKNESS: float = 0.2
+
 var region_coordinate: Vector2i = Vector2i.ZERO
 var district_coordinate: Vector2i = Vector2i.ZERO
 var region_id: String = ""
@@ -17,3 +20,30 @@ func configure(region: Vector2i, seed_value: int) -> void:
 	district_id = WorldLayout.stable_district_id(district_coordinate) if is_city else "periphery"
 	world_seed = hash("%d:%d:%d" % [seed_value, region.x, region.y])
 	position = WorldLayout.region_origin(region)
+
+func _ready() -> void:
+	_create_region_floor()
+
+func _create_region_floor() -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.20, 0.21, 0.19)
+	material.roughness = 1.0
+
+	var floor_body := StaticBody3D.new()
+	floor_body.name = "RegionFloor"
+	floor_body.position.y = -FLOOR_THICKNESS * 0.5
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(REGION_FLOOR_SIZE, FLOOR_THICKNESS, REGION_FLOOR_SIZE)
+	collision.shape = shape
+	floor_body.add_child(collision)
+	add_child(floor_body)
+
+	var floor_mesh := MeshInstance3D.new()
+	floor_mesh.name = "RegionFloorVisual"
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(REGION_FLOOR_SIZE, FLOOR_THICKNESS, REGION_FLOOR_SIZE)
+	floor_mesh.mesh = mesh
+	floor_mesh.material_override = material
+	floor_mesh.position.y = -FLOOR_THICKNESS * 0.5
+	add_child(floor_mesh)

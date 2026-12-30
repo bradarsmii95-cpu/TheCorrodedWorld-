@@ -8,12 +8,6 @@
 [ext_resource type="PackedScene" path="res://scenes/peripheral_region.tscn" id="6_periphery"]
 [ext_resource type="PackedScene" path="res://scenes/city_start_region.tscn" id="7_city_start"]
 
-[sub_resource type="BoxShape3D" id="BoxShape_ground"]
-size = Vector3(120, 1, 220)
-
-[sub_resource type="BoxMesh" id="BoxMesh_ground"]
-size = Vector3(80, 1, 80)
-
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 1
 background_color = Color(0.105, 0.12, 0.115, 1)
@@ -35,15 +29,6 @@ rotation = Vector3(-0.82, -0.55, 0)
 light_color = Color(0.78, 0.79, 0.7, 1)
 light_energy = 0.8
 shadow_enabled = true
-
-[node name="Ground" type="StaticBody3D" parent="."]
-position = Vector3(0, -0.5, 0)
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
-shape = SubResource("BoxShape_ground")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
-mesh = SubResource("BoxMesh_ground")
 
 [node name="Player" type="CharacterBody3D" parent="."]
 position = Vector3(0, 0, 75)
