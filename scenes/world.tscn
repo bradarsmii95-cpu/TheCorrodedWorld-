@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/touch_controls.gd" id="2_touch"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/city_region.tscn" id="5_city_region"]
 [ext_resource type="PackedScene" path="res://scenes/peripheral_region.tscn" id="6_periphery"]
 [ext_resource type="PackedScene" path="res://scenes/city_start_region.tscn" id="7_city_start"]
+[ext_resource type="Script" path="res://scripts/game_flow.gd" id="8_game_flow"]
 
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 1
@@ -20,6 +21,7 @@ radius = 0.35
 height = 1.8
 
 [node name="World" type="Node3D"]
+script = ExtResource("8_game_flow")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_world")
