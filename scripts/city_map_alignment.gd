@@ -6,7 +6,7 @@ const WorldLayout = preload("res://scripts/world_layout.gd")
 @export var map_path: NodePath = NodePath("../CityMap")
 @export var target_region: Vector2i = Vector2i(50, 50)
 @export var player_path: NodePath = NodePath("../Player")
-@export_range(30.0, 400.0, 5.0) var target_tallest_building_height: float = 180.0
+@export_range(30.0, 400.0, 5.0) var target_tallest_building_height: float = 326.0
 
 func _ready() -> void:
 	call_deferred("_align_city_map")
@@ -23,7 +23,7 @@ func _align_city_map() -> void:
 		return
 
 	# The player capsule is 1.8 m tall. Set the tallest city geometry to a
-	# plausible 180 m building (about 100 player-heights), rather than guessing
+	# measured 326 m landmark (about 181 player-heights), rather than guessing
 	# a raw GLB multiplier such as x100 or x1000.
 	var scale_factor := target_tallest_building_height / original_bounds.size.y
 	city_map.scale *= Vector3.ONE * scale_factor
