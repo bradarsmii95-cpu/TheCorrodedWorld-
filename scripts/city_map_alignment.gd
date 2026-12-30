@@ -31,20 +31,22 @@ func _align_city_map() -> void:
 	var scale_factor := target_tallest_building_height / tallest_building_height
 	city_map.scale = Vector3.ONE * scale_factor
 
-	# Center the complete city footprint on the existing streamed region platform.
-	# The GLB contains separate building meshes with different source Y minima;
-	# moving only the whole root leaves most buildings suspended above the floor.
+	# Place the city footprint over the existing streamed region platform.
+	# Align using the actual post-scale world AABB, then apply one root translation.
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := local_bounds.get_center()
 	city_map.global_position = Vector3(
 		target.x - local_center.x * scale_factor,
-		WorldLayout.PLATFORM_TOP_Y - local_bounds.position.y * scale_factor,
+		0.0,
 		target.z - local_center.z * scale_factor
 	)
 	await get_tree().process_frame
-	_seat_buildings_on_platform(city_map, local_bounds.position.y)
+	var scaled_bounds := _collect_world_bounds(city_map)
+	if not scaled_bounds.has_volume():
+		push_error("CityMapAlignment: city bounds became invalid after scaling.")
+		return
+	city_map.global_position += Vector3(0.0, WorldLayout.PLATFORM_TOP_Y - scaled_bounds.position.y, 0.0)
 	await get_tree().process_frame
-	print("CityRootAfterSeat: scale=", city_map.scale, " global_position=", city_map.global_position, " bounds=", _collect_world_bounds(city_map))
 
 	var grounded_bounds := _collect_world_bounds(city_map)
 	if not grounded_bounds.has_volume():
@@ -110,54 +112,6 @@ func _find_tallest_building_height(root: Node3D) -> float:
 	for value in building_bounds.values():
 		tallest = maxf(tallest, (value as AABB).size.y)
 	return tallest
-
-func _seat_buildings_on_platform(root: Node3D, platform_local_y: float) -> void:
-	var building_nodes: Array[Node3D] = []
-	var nodes: Array[Node] = [root]
-	while not nodes.is_empty():
-		var node: Node = nodes.pop_back()
-		for child in node.get_children():
-			nodes.append(child)
-		if node is Node3D and node != root and str(node.name).begins_with("BuildingMesh"):
-			building_nodes.append(node as Node3D)
-
-	var inverse_root := root.global_transform.affine_inverse()
-	var seated_count := 0
-	for building in building_nodes:
-		var building_bounds := AABB()
-		var found := false
-		var subtree: Array[Node] = [building]
-		while not subtree.is_empty():
-			var item: Node = subtree.pop_back()
-			for child in item.get_children():
-				subtree.append(child)
-			if item is not MeshInstance3D:
-				continue
-			var mesh_node := item as MeshInstance3D
-			if mesh_node.mesh == null:
-				continue
-			var bounds: AABB = mesh_node.mesh.get_aabb() * (inverse_root * mesh_node.global_transform)
-			building_bounds = bounds if not found else building_bounds.merge(bounds)
-			found = true
-		if not found:
-			continue
-		# Convert the vertical correction from CityMap-local space into the
-		# BuildingMesh parent's local basis (the GLB has transformed containers).
-		var local_delta := platform_local_y - building_bounds.position.y
-		var building_parent := building.get_parent() as Node3D
-		if building_parent == null:
-			continue
-		var parent_to_root: Transform3D = inverse_root * building_parent.global_transform
-		var parent_delta: Vector3 = parent_to_root.basis.inverse() * Vector3(0.0, local_delta, 0.0)
-		var before_position := building.position
-		building.position += parent_delta
-		if seated_count < 3:
-			print("CitySeatDebug: ", building.name, " bounds=", building_bounds, " parent=", building_parent.name, " parent_basis=", parent_to_root.basis, " before_pos=", before_position, " after_pos=", building.position, " delta=", parent_delta)
-		seated_count += 1
-	print(
-		"CityMapAlignment: seated ", seated_count,
-		" separate building groups on platform Y=", WorldLayout.PLATFORM_TOP_Y
-	)
 
 func _collect_world_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
