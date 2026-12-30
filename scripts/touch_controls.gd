@@ -566,7 +566,8 @@ func _on_apk_download_completed(result: int, response_code: int, _headers: Packe
 	_update_action_button.text = "Установить обновление"
 	_update_action_button.visible = true
 	_update_action_button.disabled = false
-	_update_cancel_button.visible = false
+	_update_cancel_button.visible = true
+	_update_cancel_button.text = "Позже"
 
 func _on_update_action_pressed() -> void:
 	if _download_in_progress or _download_path.is_empty():
