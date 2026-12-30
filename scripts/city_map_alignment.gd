@@ -29,24 +29,27 @@ func _align_city_map() -> void:
 	# Measure each imported BuildingMesh object independently. The current GLB's
 	# tallest building measures approximately 0.80006 source units; the target is 326 m.
 	var scale_factor := target_tallest_building_height / tallest_building_height
+	print("CityMapAlignment: source bounds=", local_bounds, " tallest=", tallest_building_height, " scale=", scale_factor)
 	city_map.scale = Vector3.ONE * scale_factor
 
 	# Place the city footprint over the existing streamed region platform.
 	# Align using the actual post-scale world AABB, then apply one root translation.
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := local_bounds.get_center()
-	city_map.global_position = Vector3(
+	city_map.position = Vector3(
 		target.x - local_center.x * scale_factor,
-		0.0,
+		-local_bounds.position.y * scale_factor,
 		target.z - local_center.z * scale_factor
 	)
 	await get_tree().process_frame
 	var scaled_bounds := _collect_world_bounds(city_map)
+	print("CityMapAlignment: root position=", city_map.position, " global=", city_map.global_position, " scaled bounds=", scaled_bounds)
 	if not scaled_bounds.has_volume():
 		push_error("CityMapAlignment: city bounds became invalid after scaling.")
 		return
-	city_map.global_position += Vector3(0.0, WorldLayout.PLATFORM_TOP_Y - scaled_bounds.position.y, 0.0)
+	city_map.position.y += WorldLayout.PLATFORM_TOP_Y - scaled_bounds.position.y
 	await get_tree().process_frame
+	print("CityMapAlignment: corrected root position=", city_map.position, " final bounds=", _collect_world_bounds(city_map))
 
 	var grounded_bounds := _collect_world_bounds(city_map)
 	if not grounded_bounds.has_volume():
