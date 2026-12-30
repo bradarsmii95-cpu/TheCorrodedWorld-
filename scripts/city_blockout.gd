@@ -1,11 +1,12 @@
 extends Node3D
 ## Fixed first-street blockout. Building dimensions and positions are authored here,
 ## not generated randomly, so this remains a deterministic hand-built test space.
+## All dimensions below are meters, converted through the shared world scale.
 
-const ROAD_WIDTH: float = 16.0
-const SIDEWALK_WIDTH: float = 3.0
-const STREET_LENGTH: float = 200.0
-const BUILDING_START_Z: float = -92.0
+const ROAD_WIDTH: float = 16.0 * WorldScale.UNITS_PER_METER
+const SIDEWALK_WIDTH: float = 3.0 * WorldScale.UNITS_PER_METER
+const STREET_LENGTH: float = 200.0 * WorldScale.UNITS_PER_METER
+const BUILDING_START_Z: float = -92.0 * WorldScale.UNITS_PER_METER
 
 var road_material := StandardMaterial3D.new()
 var sidewalk_material := StandardMaterial3D.new()
@@ -45,7 +46,7 @@ func _add_road_markings() -> void:
 		_add_box("CenterLine", Vector3(0.16, 0.015, 4.2), Vector3(0.0, 0.09, z), marking_material, false)
 
 func _add_authored_buildings() -> void:
-	# Each entry: distance along street, frontage width, height, depth.
+	# Each entry: distance along street, frontage width, height, depth (meters).
 	var left_blocks := [
 		[-82.0, 24.0, 19.0, 18.0], [-51.0, 30.0, 27.0, 22.0],
 		[-16.0, 26.0, 16.0, 20.0], [17.0, 34.0, 31.0, 24.0],
