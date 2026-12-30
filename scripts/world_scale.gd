@@ -10,6 +10,13 @@ const MAP_WIDTH_METERS: float = 20000.0
 const MAP_DEPTH_METERS: float = 20000.0
 const MAP_AREA_SQUARE_KM: float = 400.0
 
+## World hierarchy: 1 km districts, 200 m blocks/streaming regions.
+const DISTRICT_SIZE_METERS: float = 1000.0
+const REGION_SIZE_METERS: float = 200.0
+const REGIONS_PER_DISTRICT: int = 5
+const MAP_REGIONS_PER_AXIS: int = 100
+const MAP_DISTRICTS_PER_AXIS: int = 20
+
 static func meters_to_units(meters: float) -> float:
 	return meters * UNITS_PER_METER
 

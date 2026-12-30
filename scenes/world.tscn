@@ -2,7 +2,10 @@
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/touch_controls.gd" id="2_touch"]
-[ext_resource type="Script" path="res://scripts/city_blockout.gd" id="3_city"]
+[ext_resource type="Script" path="res://scripts/world_partition.gd" id="3_partition"]
+[ext_resource type="Script" path="res://scripts/world_layout.gd" id="4_layout"]
+[ext_resource type="PackedScene" path="res://scenes/city_region.tscn" id="5_city_region"]
+[ext_resource type="PackedScene" path="res://scenes/peripheral_region.tscn" id="6_periphery"]
 
 [sub_resource type="BoxShape3D" id="BoxShape_ground"]
 size = Vector3(120, 1, 220)
@@ -66,5 +69,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("2_touch")
 
-[node name="CityBlockout" type="Node3D" parent="."]
-script = ExtResource("3_city")
+[node name="WorldPartition" type="Node3D" parent="."]
+script = ExtResource("3_partition")
+city_region_scene = ExtResource("5_city_region")
+peripheral_region_scene = ExtResource("6_periphery")

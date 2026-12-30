@@ -1,15 +1,35 @@
 # The Corroded World
 
-A clean-start 3D Android game project built with Godot 4.8.
+A clean-start 3D Android game project built with Godot 4.8 (GDScript).
+
+## World foundation
+
+- Unique city footprint: **20 × 20 km (400 km²)**, centered on world origin.
+- Spatial hierarchy: **20 × 20 districts**; each district is **1 × 1 km** and contains **5 × 5 blocks**.
+- A block is also the streaming region: **200 × 200 m**.
+- Only a neighborhood around the player is kept instantiated. Distant regions are released.
+- Region and district IDs are derived from world coordinates and remain stable across sessions.
+- The city boundary is not a world boundary. Regions outside the unique city use a separate peripheral scene path and continue outward; there is no wraparound or opposite-edge teleport.
+- Region-owned persistent data is stored separately from scene instances through the region state store.
+- Shared metric scale and coordinate conversion rules live in one place.
+
+## Architecture rules
+
+1. One system, one responsibility. Systems communicate through explicit interfaces/signals.
+2. Keep data separate from behavior; avoid hidden node-path dependencies and unnecessary singletons.
+3. Region scenes own only their local content. The partition manager owns load/unload lifecycle, not gameplay.
+4. Save region state before unloading it. Never make persistence depend on a region remaining in memory.
+5. Reuse shared meshes, materials, textures, and modular building parts. Do not duplicate assets per district.
+6. Use simplified collision geometry; decorative meshes do not automatically receive physics collision.
+7. Do not build the whole city as one giant scene. Districts and blocks are independently addressable.
+8. Keep the world grid and save IDs deterministic. Do not change their coordinate rules casually after content/save data exists.
+9. Keep the unique city hand-authored; peripheral composition may be varied from stable coordinate-based seeds.
+10. Android is the first target. Godot 4.8 Standard/GDScript only; no C# and no legacy-project imports.
 
 ## Current milestone
-A minimal 3D test world and an automated Android APK build through GitHub Actions.
+
+The grid, stable region identity, streaming lifecycle, separate city/periphery scene paths, and region persistence boundary are established. The initial street remains a small blockout inside the city. District/building content and the actual procedural peripheral compositions are developed incrementally on top of these contracts.
 
 ## Build
-Every push to `main` starts the Android build workflow. The resulting APK is published as a workflow artifact.
 
-## Project rules
-- Godot 4.8 Standard (GDScript), no C#.
-- Android is the first target.
-- Keep the project self-contained and buildable in GitHub Actions.
-- Do not import code or assets from the legacy CORRODE repository.
+Every push to `main` starts the Android build workflow.

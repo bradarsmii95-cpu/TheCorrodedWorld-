@@ -1,0 +1,68 @@
+extends Node3D
+## Owns region streaming only. It does not own gameplay, content generation, or save formats.
+## Loads a small neighborhood around the player and releases distant region nodes.
+
+@export var player_path: NodePath = NodePath("../Player")
+@export_range(0, 5, 1) var load_radius: int = 1
+@export var world_seed: int = 20261230
+@export var city_region_scene: PackedScene
+@export var peripheral_region_scene: PackedScene
+
+var _player: Node3D
+var _active_regions: Dictionary = {}
+var _last_center: Vector2i = Vector2i(2147483647, 2147483647)
+
+func _ready() -> void:
+	_player = get_node_or_null(player_path) as Node3D
+	if _player == null:
+		push_error("WorldPartition: player_path must point to a Node3D player.")
+		set_process(false)
+		return
+	_update_streaming(true)
+
+func _process(_delta: float) -> void:
+	_update_streaming(false)
+
+func _update_streaming(force: bool) -> void:
+	var center := WorldLayout.region_from_world(_player.global_position)
+	if not force and center == _last_center:
+		return
+	_last_center = center
+
+	var wanted: Dictionary = {}
+	for x in range(center.x - load_radius, center.x + load_radius + 1):
+		for z in range(center.y - load_radius, center.y + load_radius + 1):
+			var coordinate := Vector2i(x, z)
+			wanted[coordinate] = true
+			if not _active_regions.has(coordinate):
+				_load_region(coordinate)
+
+	for coordinate in _active_regions.keys():
+		if not wanted.has(coordinate):
+			_unload_region(coordinate)
+
+func _load_region(coordinate: Vector2i) -> void:
+	var in_city := WorldLayout.is_city_region(coordinate)
+	var packed_scene := city_region_scene if in_city else peripheral_region_scene
+	if packed_scene == null:
+		push_warning("WorldPartition: region scene is not assigned; skipped " + WorldLayout.stable_region_id(coordinate))
+		return
+	var region := packed_scene.instantiate() as Node3D
+	if region == null:
+		push_error("WorldPartition: region scene root must inherit Node3D.")
+		return
+	region.configure(coordinate, world_seed)
+	add_child(region)
+	_active_regions[coordinate] = region
+
+func _unload_region(coordinate: Vector2i) -> void:
+	var region: Node = _active_regions.get(coordinate)
+	if region != null:
+		# Persistent state must be committed before a region is freed.
+		if region.has_method("save_region_state"):
+			region.call("save_region_state")
+		region.queue_free()
+	_active_regions.erase(coordinate)
+
+func get_active_region_count() -> int:
+	return _active_regions.size()
