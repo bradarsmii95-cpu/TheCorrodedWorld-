@@ -25,6 +25,7 @@ func _inspect() -> void:
 	var combined := AABB()
 	var found := false
 	var entries: Array[Dictionary] = []
+	var groups: Dictionary = {}
 	var mesh_count := 0
 
 	var stack: Array[Node] = [city]
@@ -41,9 +42,19 @@ func _inspect() -> void:
 		var bounds: AABB = mesh_node.mesh.get_aabb() * (inverse_root * mesh_node.global_transform)
 		combined = bounds if not found else combined.merge(bounds)
 		found = true
+		var relative_path := str(city.get_path_to(mesh_node))
+		var group_name := str(mesh_node.get_parent().name) if mesh_node.get_parent() != city else str(mesh_node.name)
+		if not groups.has(group_name):
+			groups[group_name] = {"bounds": bounds, "count": 1, "path": str(city.get_path_to(mesh_node.get_parent()))}
+		else:
+			var group: Dictionary = groups[group_name]
+			group["bounds"] = (group["bounds"] as AABB).merge(bounds)
+			group["count"] = int(group["count"]) + 1
+			groups[group_name] = group
 		entries.append({
-			"path": str(city.get_path_to(mesh_node)),
+			"path": relative_path,
 			"name": mesh_node.name,
+			"parent": group_name,
 			"height": bounds.size.y,
 			"width": bounds.size.x,
 			"depth": bounds.size.z,
@@ -55,6 +66,18 @@ func _inspect() -> void:
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return float(a["height"]) > float(b["height"])
 	)
+	var group_entries: Array[Dictionary] = []
+	for key in groups.keys():
+		var item: Dictionary = groups[key]
+		var b: AABB = item["bounds"]
+		group_entries.append({
+			"name": str(key), "path": str(item["path"]), "count": int(item["count"]),
+			"height": b.size.y, "width": b.size.x, "depth": b.size.z,
+			"min_y": b.position.y, "max_y": b.end.y
+		})
+	group_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["height"]) > float(b["height"])
+	)
 
 	var report := FileAccess.open(REPORT_PATH, FileAccess.WRITE)
 	if report == null:
@@ -63,25 +86,32 @@ func _inspect() -> void:
 		return
 
 	report.store_line("CITY GLB METRIC INSPECTION")
+	report.store_line("Root name: %s" % city.name)
+	report.store_line("Root local transform: %s" % str(city.transform))
+	report.store_line("Root global transform: %s" % str(city.global_transform))
 	report.store_line("Mesh nodes: %d" % mesh_count)
 	if found:
 		report.store_line("Combined root-local bounds: min=%s size=%s max=%s" % [
 			str(combined.position), str(combined.size), str(combined.end)
 		])
 	report.store_line("")
-	report.store_line("TOP 80 INDIVIDUAL MESH BOUNDS (not assumed to be whole buildings):")
-	for i in range(mini(80, entries.size())):
+	report.store_line("AGGREGATED IMMEDIATE-PARENT GROUPS (possible building objects; verify names/structure):")
+	for i in range(mini(120, group_entries.size())):
+		var e: Dictionary = group_entries[i]
+		report.store_line("%03d | %s | %s | meshes=%d | H=%.6f W=%.6f D=%.6f | Y=%.6f..%.6f" % [
+			i + 1, e["path"], e["name"], e["count"], e["height"], e["width"], e["depth"],
+			e["min_y"], e["max_y"]
+		])
+	report.store_line("")
+	report.store_line("TOP 30 INDIVIDUAL MESH BOUNDS:")
+	for i in range(mini(30, entries.size())):
 		var e: Dictionary = entries[i]
-		report.store_line("%02d | %s | node=%s | H=%.3f W=%.3f D=%.3f | Y=%.3f..%.3f | surfaces=%d" % [
-			i + 1, e["path"], e["name"], e["height"], e["width"], e["depth"],
-			e["min_y"], e["max_y"], e["surfaces"]
+		report.store_line("%02d | %s | parent=%s | H=%.6f W=%.6f D=%.6f | Y=%.6f..%.6f" % [
+			i + 1, e["path"], e["parent"], e["height"], e["width"], e["depth"],
+			e["min_y"], e["max_y"]
 		])
 	report.close()
 
 	print("CITY_INSPECT: mesh_count=", mesh_count, " report=", REPORT_PATH)
-	if found:
-		print("CITY_INSPECT: combined bounds min=", combined.position, " size=", combined.size, " max=", combined.end)
-	for i in range(mini(20, entries.size())):
-		var e: Dictionary = entries[i]
-		print("CITY_MESH_TOP: ", e["path"], " H=", e["height"], " W=", e["width"], " D=", e["depth"], " Y=", e["min_y"], "..", e["max_y"])
+	print("CITY_INSPECT: root_transform=", city.transform, " combined_bounds=", combined)
 	quit(0)
