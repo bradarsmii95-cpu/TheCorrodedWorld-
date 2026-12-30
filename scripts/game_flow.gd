@@ -1,0 +1,20 @@
+extends Node
+
+@onready var player: CharacterBody3D = $Player
+@onready var touch_controls: TouchControls = $HUD/TouchControls
+@onready var world_partition: Node3D = $WorldPartition
+
+func _ready() -> void:
+	player.set_game_active(false)
+	world_partition.set_process(false)
+	touch_controls.game_started.connect(_on_game_started)
+	touch_controls.respawn_requested.connect(_on_respawn_requested)
+
+func _on_game_started() -> void:
+	player.set_game_active(true)
+	world_partition.call("start_world")
+
+func _on_respawn_requested() -> void:
+	player.respawn()
+	player.set_game_active(true)
+	world_partition.call("start_world")
