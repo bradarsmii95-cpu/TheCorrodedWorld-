@@ -40,30 +40,17 @@ jobs:
           mkdir -p "$TEMPLATE_DIR"
           wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_debug.perfetto.apk -O "$TEMPLATE_DIR/android_debug.apk"
           wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_release.perfetto.apk -O "$TEMPLATE_DIR/android_release.apk"
+          wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_source.perfetto.zip -O "$TEMPLATE_DIR/android_source.zip"
           printf "4.8.stable" > "$TEMPLATE_DIR/version.txt"
 
-      - name: Install Godot Android Gradle build template
+      - name: Prepare clean Android Gradle build directory
         run: |
-          set -eux
-          SOURCE_ZIP="$RUNNER_TEMP/godot-android-source.zip"
-          SOURCE_DIR="$RUNNER_TEMP/godot-android-source"
-          wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_source.perfetto.zip -O "$SOURCE_ZIP"
-          mkdir -p "$SOURCE_DIR" android/build
-          unzip -q "$SOURCE_ZIP" -d "$SOURCE_DIR"
-          TEMPLATE_ROOT="$(find "$SOURCE_DIR" -type f -name settings.gradle -print -quit | xargs -r dirname)"
-          if [ -z "$TEMPLATE_ROOT" ]; then
-            echo "Could not locate Godot Android Gradle template."
-            find "$SOURCE_DIR" -maxdepth 4 -type f | sort | head -120
-            exit 1
-          fi
-          cp -a "$TEMPLATE_ROOT"/. android/build/
-          test -f android/build/settings.gradle
-          test -f android/build/build.gradle
-          test -f android/build/src/main/AndroidManifest.xml
+          rm -rf android/build
+          mkdir -p build
 
       - name: Configure Godot Android export
         run: |
-          mkdir -p "$HOME/.config/godot" build
+          mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<'EOF'
           [gd_resource type="EditorSettings" format=3]
           [resource]
