@@ -92,7 +92,11 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="corrodedworld"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
           godot --headless --path . --export-release "Android" build/TheCorrodedWorld-release.apk
-          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/TheCorrodedWorld-release.apk
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose --print-certs build/TheCorrodedWorld-release.apk
+          "$ANDROID_HOME/build-tools/36.1.0/zipalign" -c -P 16 -v 4 build/TheCorrodedWorld-release.apk
+          "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump badging build/TheCorrodedWorld-release.apk | tee build/apk-badging.txt
+          grep -q "package: name='org.corrodedworld.game'" build/apk-badging.txt
+          unzip -t build/TheCorrodedWorld-release.apk >/dev/null
           AUTHORITIES="$("$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree build/TheCorrodedWorld-release.apk --file AndroidManifest.xml | grep -o 'android:authorities[^"]*"[^"]*"' | sed 's/.*="//;s/"$//')"
           test -n "$AUTHORITIES"
           TOTAL_AUTHORITIES="$(printf '%s\n' "$AUTHORITIES" | sed '/^$/d' | wc -l)"
@@ -103,14 +107,6 @@ jobs:
             exit 1
           fi
           test -s build/TheCorrodedWorld-release.apk
-
-      - name: Upload Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TheCorrodedWorld-release-apk
-          path: build/TheCorrodedWorld-release.apk
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Read app version
         id: app_version
