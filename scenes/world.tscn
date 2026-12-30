@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/peripheral_region.tscn" id="6_periphery"]
 [ext_resource type="PackedScene" path="res://scenes/city_start_region.tscn" id="7_city_start"]
 [ext_resource type="Script" path="res://scripts/game_flow.gd" id="8_game_flow"]
+[ext_resource type="Script" path="res://scripts/city_map_alignment.gd" id="10_map_alignment"]
 [ext_resource type="PackedScene" path="res://assets/city/city_map.glb" id="9_city_map"]
 
 [sub_resource type="Environment" id="Environment_world"]
@@ -35,8 +36,11 @@ shadow_enabled = true
 
 [node name="CityMap" parent="." instance=ExtResource("9_city_map")]
 
+[node name="CityMapAlignment" type="Node" parent="."]
+script = ExtResource("10_map_alignment")
+
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(100, 0, 175)
+position = Vector3(100, 0, 100)
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
