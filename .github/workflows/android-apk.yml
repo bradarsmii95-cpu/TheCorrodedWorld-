@@ -64,8 +64,9 @@ jobs:
           test -n "$ANDROID_KEYSTORE_BASE64"
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           RELEASE_KEYSTORE="$HOME/.android/corrodedworld-release.keystore"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RELEASE_KEYSTORE"
           test -s "$RELEASE_KEYSTORE"
+          keytool -list -keystore "$RELEASE_KEYSTORE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias corrodedworld >/dev/null
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RELEASE_KEYSTORE"
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="corrodedworld"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
