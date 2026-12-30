@@ -43,6 +43,7 @@ func _align_city_map() -> void:
 	)
 	await get_tree().process_frame
 	_seat_buildings_on_platform(city_map, local_bounds.position.y)
+	await get_tree().process_frame
 
 	var grounded_bounds := _collect_world_bounds(city_map)
 	if not grounded_bounds.has_volume():
@@ -148,20 +149,6 @@ func _seat_buildings_on_platform(root: Node3D, platform_local_y: float) -> void:
 		var parent_to_root: Transform3D = inverse_root * building_parent.global_transform
 		var parent_delta: Vector3 = parent_to_root.basis.inverse() * Vector3(0.0, local_delta, 0.0)
 		building.position += parent_delta
-		if seated_count < 3:
-			var after_bounds := AABB()
-			var after_found := false
-			var after_stack: Array[Node] = [building]
-			while not after_stack.is_empty():
-				var after_node: Node = after_stack.pop_back()
-				for child in after_node.get_children():
-					after_stack.append(child)
-				if after_node is MeshInstance3D and (after_node as MeshInstance3D).mesh != null:
-					var after_mesh := after_node as MeshInstance3D
-					var after_box: AABB = after_mesh.mesh.get_aabb() * (inverse_root * after_mesh.global_transform)
-					after_bounds = after_box if not after_found else after_bounds.merge(after_box)
-					after_found = true
-			print("CitySeatDebug: ", building.name, " before_min=", building_bounds.position.y, " delta_root=", local_delta, " parent_basis=", parent_to_root.basis, " parent_delta=", parent_delta, " after_min=", after_bounds.position.y)
 		seated_count += 1
 	print(
 		"CityMapAlignment: seated ", seated_count,
