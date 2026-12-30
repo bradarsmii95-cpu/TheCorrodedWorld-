@@ -73,6 +73,19 @@ jobs:
           export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
           EOF
 
+      - name: Build native Android updater plugin
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.13.2
+
+      - name: Package native Android updater plugin
+        run: |
+          set -eu
+          gradle -p android_updater :plugin:assembleRelease --no-daemon
+          mkdir -p addons/CorrodedUpdater/bin/release
+          cp android_updater/plugin/build/outputs/aar/plugin-release.aar addons/CorrodedUpdater/bin/release/CorrodedUpdater-release.aar
+          test -s addons/CorrodedUpdater/bin/release/CorrodedUpdater-release.aar
+
       - name: Prepare project
         run: godot --headless --editor --path . --quit
 
