@@ -158,14 +158,14 @@ jobs:
 
       - name: Publish and verify the exact APK as the only release asset
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           API="https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-"
           APK="build/TheCorrodedWorld-release.apk"
           APK_SHA256="$(sha256sum "$APK" | awk '{print $1}')"
           APK_SIZE="$(stat -c '%s' "$APK")"
-          VERSION="\${{ steps.app_version.outputs.value }}"
+          VERSION="${{ steps.app_version.outputs.value }}"
           RELEASE_ID="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/tags/latest" | jq -r '.id')"
           test -n "$RELEASE_ID"
           curl -fsSL -X PATCH \
