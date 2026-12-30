@@ -5,14 +5,32 @@ extends CharacterBody3D
 @export var mouse_sensitivity: float = 0.0025
 @export var touch_sensitivity: float = 0.0035
 @export var gamepad_look_speed: float = 2.2
+@export var spawn_position: Vector3 = Vector3(100.0, 0.0, 175.0)
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var touch_controls: TouchControls = $"../HUD/TouchControls"
 
 var camera_pitch: float = 0.0
+var _game_active := false
 
 func _ready() -> void:
 	touch_controls.look_delta.connect(_on_touch_look)
+	set_physics_process(false)
+	set_process_unhandled_input(false)
+
+func set_game_active(active: bool) -> void:
+	_game_active = active
+	set_physics_process(active)
+	set_process_unhandled_input(active)
+	if not active:
+		velocity = Vector3.ZERO
+
+func respawn() -> void:
+	global_position = spawn_position
+	velocity = Vector3.ZERO
+	rotation = Vector3.ZERO
+	camera_pitch = 0.0
+	camera_pivot.rotation = Vector3.ZERO
 
 func _physics_process(delta: float) -> void:
 	var input_vector := touch_controls.movement
@@ -53,6 +71,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _game_active:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_apply_look(event.relative * mouse_sensitivity)
 	elif event is InputEventMouseButton and event.pressed:
@@ -61,7 +81,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _on_touch_look(delta: Vector2) -> void:
-	_apply_look(delta * touch_sensitivity)
+	if _game_active:
+		_apply_look(delta * touch_sensitivity)
 
 func _apply_look(delta: Vector2) -> void:
 	rotate_y(-delta.x)
