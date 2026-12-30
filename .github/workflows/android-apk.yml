@@ -25,7 +25,7 @@ jobs:
       - name: Install Android build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends openjdk-17-jdk fontconfig unzip wget
+          apt-get install -y --no-install-recommends openjdk-17-jdk fontconfig unzip wget zip
           export PATH="$ANDROID_HOME/cmdline-tools/cmdline-tools/bin:$PATH"
           yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
           sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "build-tools;36.1.0" "platforms;android-36"
@@ -110,6 +110,13 @@ jobs:
           fi
           test -s build/TheCorrodedWorld-release.apk
 
+      - name: Package APK as ZIP for phone download
+        run: |
+          cd build
+          zip -9 TheCorrodedWorld-download.zip TheCorrodedWorld-release.apk
+          unzip -t TheCorrodedWorld-download.zip
+          test -s TheCorrodedWorld-download.zip
+
       - name: Read app version
         id: app_version
         run: |
@@ -117,13 +124,15 @@ jobs:
           test -n "$VERSION"
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Publish latest APK for in-game updates
+      - name: Publish APK and ZIP download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: The Corroded World ${{ steps.app_version.outputs.value }}
           prerelease: true
           make_latest: false
-          files: build/TheCorrodedWorld-release.apk
+          files: |
+            build/TheCorrodedWorld-release.apk
+            build/TheCorrodedWorld-download.zip
           overwrite_files: true
           fail_on_unmatched_files: true
