@@ -19,15 +19,15 @@ func _ready() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	var center := Vector2(size.x * joystick_anchor.x, size.y * joystick_anchor.y)
-	var invisible_split_x := size.x * 0.5
+	var movement_zone_top := size.y * 0.70
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# Left half: fixed joystick area only. Right half: camera look area.
-			if event.position.x < invisible_split_x:
+			# Invisible horizontal split: upper 70% looks around, lower 30% moves.
+			if event.position.y >= movement_zone_top:
 				if event.position.distance_to(center) <= joystick_radius * 1.65 and _movement_touch == -1:
 					_movement_touch = event.index
 					_update_movement(event.position, center)
-			elif event.position.y <= size.y * 0.70 and _look_touch == -1:
+			elif _look_touch == -1:
 				_look_touch = event.index
 				_look_last_position = event.position
 		else:
@@ -40,7 +40,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if event.index == _movement_touch:
 			_update_movement(event.position, center)
-		elif event.index == _look_touch:
+		elif event.index == _look_touch and event.position.y < movement_zone_top:
 			var delta: Vector2 = event.position - _look_last_position
 			_look_last_position = event.position
 			look_delta.emit(delta)
