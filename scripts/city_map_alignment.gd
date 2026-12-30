@@ -32,26 +32,20 @@ func _align_city_map() -> void:
 	print("CityMapAlignment: source bounds=", local_bounds, " tallest=", tallest_building_height, " scale=", scale_factor)
 	city_map.scale = Vector3.ONE * scale_factor
 
-	# Place the city footprint over the existing streamed region platform.
-	# Align using the actual post-scale world AABB, then apply one root translation.
+	# The GLB contains nested transformed nodes. Measure their combined bounds
+	# in CityMap-local space, then transform the combined AABB once at the root.
+	# This avoids repeated world-AABB expansion through nested GLB transforms.
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := local_bounds.get_center()
 	city_map.position = Vector3(
 		target.x - local_center.x * scale_factor,
-		-local_bounds.position.y * scale_factor,
+		WorldLayout.PLATFORM_TOP_Y - local_bounds.position.y * scale_factor,
 		target.z - local_center.z * scale_factor
 	)
 	await get_tree().process_frame
-	var scaled_bounds := _collect_world_bounds(city_map)
-	print("CityMapAlignment: root position=", city_map.position, " global=", city_map.global_position, " scaled bounds=", scaled_bounds)
-	if not scaled_bounds.has_volume():
-		push_error("CityMapAlignment: city bounds became invalid after scaling.")
-		return
-	city_map.position.y += WorldLayout.PLATFORM_TOP_Y - scaled_bounds.position.y
-	await get_tree().process_frame
-	print("CityMapAlignment: corrected root position=", city_map.position, " final bounds=", _collect_world_bounds(city_map))
 
-	var grounded_bounds := _collect_world_bounds(city_map)
+	var final_local_bounds := _collect_root_local_bounds(city_map)
+	var grounded_bounds: AABB = final_local_bounds * city_map.global_transform
 	if not grounded_bounds.has_volume():
 		push_error("CityMapAlignment: city bounds became invalid after scaling.")
 		return
@@ -61,7 +55,7 @@ func _align_city_map() -> void:
 
 	_add_building_collisions(city_map)
 
-	var final_bounds := _collect_world_bounds(city_map)
+	var final_bounds := grounded_bounds
 	print(
 		"CityMapAlignment: tallest building=", tallest_building_height,
 		" source units -> ", target_tallest_building_height, "m",
@@ -115,20 +109,6 @@ func _find_tallest_building_height(root: Node3D) -> float:
 	for value in building_bounds.values():
 		tallest = maxf(tallest, (value as AABB).size.y)
 	return tallest
-
-func _collect_world_bounds(root: Node3D) -> AABB:
-	var combined := AABB()
-	var found := false
-	var nodes: Array[Node] = [root]
-	while not nodes.is_empty():
-		var node: Node = nodes.pop_back()
-		for child in node.get_children():
-			nodes.append(child)
-		if node is MeshInstance3D and node.mesh != null:
-			var bounds: AABB = node.mesh.get_aabb() * (node as MeshInstance3D).global_transform
-			combined = bounds if not found else combined.merge(bounds)
-			found = true
-	return combined if found else AABB()
 
 func _add_building_collisions(root: Node3D) -> void:
 	# Build collision bodies as siblings under CityMap. This preserves every
