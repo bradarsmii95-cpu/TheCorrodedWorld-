@@ -51,6 +51,9 @@ var _settings_center: CenterContainer
 var _time_slider: HSlider
 var _sensitivity_slider: HSlider
 var _last_jump_tap_msec := -1000
+var _coordinates_panel: PanelContainer
+var _coordinate_labels: Array[Label] = []
+var _player: CharacterBody3D
 const DOUBLE_TAP_WINDOW_MSEC := 350
 
 func _ready() -> void:
@@ -58,6 +61,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_build_menu_ui()
 	_build_action_buttons()
+	_build_coordinates_ui()
 	_build_update_request()
 	_build_update_ui()
 	_show_menu(true)
@@ -220,6 +224,54 @@ func _show_settings(show: bool) -> void:
 	_settings_center.visible = show
 	_main_menu_center.visible = not show
 
+
+func _build_coordinates_ui() -> void:
+	_coordinates_panel = PanelContainer.new()
+	_coordinates_panel.name = "CoordinatesPanel"
+	_coordinates_panel.anchor_left = 1.0
+	_coordinates_panel.anchor_top = 0.0
+	_coordinates_panel.anchor_right = 1.0
+	_coordinates_panel.anchor_bottom = 0.0
+	_coordinates_panel.offset_left = -154.0
+	_coordinates_panel.offset_top = 18.0
+	_coordinates_panel.offset_right = -18.0
+	_coordinates_panel.offset_bottom = 112.0
+	_coordinates_panel.z_index = 14
+	_coordinates_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.025, 0.035, 0.03, 0.72)
+	panel_style.border_color = Color(0.42, 0.45, 0.39, 0.72)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(5)
+	panel_style.content_margin_left = 9.0
+	panel_style.content_margin_right = 9.0
+	panel_style.content_margin_top = 5.0
+	panel_style.content_margin_bottom = 5.0
+	_coordinates_panel.add_theme_stylebox_override("panel", panel_style)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 1)
+	_coordinates_panel.add_child(rows)
+	for axis in ["X", "Z", "Y"]:
+		var value_label := Label.new()
+		value_label.text = "%s  0.0 м" % axis
+		value_label.add_theme_font_size_override("font_size", 15)
+		value_label.add_theme_color_override("font_color", Color(0.88, 0.88, 0.81, 0.96))
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		rows.add_child(value_label)
+		_coordinate_labels.append(value_label)
+	_coordinates_panel.visible = false
+	add_child(_coordinates_panel)
+	_player = get_node_or_null("../Player") as CharacterBody3D
+
+func _process(_delta: float) -> void:
+	var show_coordinates := _game_active and not _menu_overlay.visible
+	_coordinates_panel.visible = show_coordinates
+	if not show_coordinates or _player == null:
+		return
+	var position := _player.global_position
+	_coordinate_labels[0].text = "X  %0.1f м" % position.x
+	_coordinate_labels[1].text = "Z  %0.1f м" % position.z
+	_coordinate_labels[2].text = "Y  %0.1f м" % position.y
 
 func _build_action_buttons() -> void:
 	_jump_button = Button.new()
