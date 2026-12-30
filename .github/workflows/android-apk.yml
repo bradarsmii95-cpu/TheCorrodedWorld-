@@ -14,9 +14,33 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.8
+    env:
+      ANDROID_HOME: /usr/lib/android-sdk
+      ANDROID_SDK_ROOT: /usr/lib/android-sdk
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Android build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends openjdk-17-jdk fontconfig unzip wget
+          export PATH="$ANDROID_HOME/cmdline-tools/cmdline-tools/bin:$PATH"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "build-tools;36.1.0" "platforms;android-36"
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Install matching Godot Android export templates
+        run: |
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_debug.apk -O "$TEMPLATE_DIR/android_debug.apk"
+          wget -q https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_android_release.apk -O "$TEMPLATE_DIR/android_release.apk"
+          printf "4.8.stable" > "$TEMPLATE_DIR/version.txt"
 
       - name: Prepare project
         run: |
