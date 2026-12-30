@@ -25,7 +25,7 @@ jobs:
       - name: Install Android build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends openjdk-17-jdk fontconfig unzip wget
+          apt-get install -y --no-install-recommends openjdk-17-jdk fontconfig curl unzip wget
           export PATH="$ANDROID_HOME/cmdline-tools/cmdline-tools/bin:$PATH"
           yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
           sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "build-tools;36.1.0" "platforms;android-36"
@@ -123,6 +123,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -eu
           STATUS="$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer $GH_TOKEN" \
