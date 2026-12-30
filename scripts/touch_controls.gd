@@ -3,7 +3,7 @@ extends Control
 
 signal look_delta(delta: Vector2)
 
-const CURRENT_VERSION := "0.1.3"
+const CURRENT_VERSION := "0.1.6"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
@@ -28,30 +28,49 @@ func _ready() -> void:
 
 func _build_update_ui() -> void:
 	_update_button = Button.new()
-	_update_button.text = "Проверить обновление"
-	_update_button.position = Vector2(size.x - 230.0, 18.0)
-	_update_button.size = Vector2(210.0, 48.0)
+	_update_button.name = "UpdateButton"
+	_update_button.text = "Обновить"
 	_update_button.anchor_left = 1.0
 	_update_button.anchor_right = 1.0
-	_update_button.offset_left = -230.0
+	_update_button.offset_left = -224.0
 	_update_button.offset_right = -20.0
-	_update_button.offset_top = 18.0
-	_update_button.offset_bottom = 66.0
+	_update_button.offset_top = 20.0
+	_update_button.offset_bottom = 72.0
+	_update_button.custom_minimum_size = Vector2(204.0, 52.0)
+	_update_button.z_index = 20
+	_update_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_update_button.add_theme_font_size_override("font_size", 18)
+	var button_style := StyleBoxFlat.new()
+	button_style.bg_color = Color(0.16, 0.18, 0.16, 0.96)
+	button_style.border_color = Color(0.82, 0.38, 0.12, 1.0)
+	button_style.set_border_width_all(2)
+	button_style.set_corner_radius_all(8)
+	button_style.content_margin_left = 12.0
+	button_style.content_margin_right = 12.0
+	button_style.content_margin_top = 8.0
+	button_style.content_margin_bottom = 8.0
+	_update_button.add_theme_stylebox_override("normal", button_style)
+	var hover_style := button_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color(0.24, 0.22, 0.17, 1.0)
+	_update_button.add_theme_stylebox_override("hover", hover_style)
+	_update_button.add_theme_color_override("font_color", Color(0.94, 0.91, 0.82, 1.0))
 	_update_button.pressed.connect(_check_for_update)
 	add_child(_update_button)
 
 	_version_label = Label.new()
+	_version_label.name = "VersionLabel"
 	_version_label.text = "Версия " + CURRENT_VERSION
 	_version_label.anchor_left = 0.0
 	_version_label.anchor_top = 1.0
 	_version_label.anchor_right = 0.0
 	_version_label.anchor_bottom = 1.0
 	_version_label.offset_left = 18.0
-	_version_label.offset_top = -34.0
-	_version_label.offset_right = 180.0
-	_version_label.offset_bottom = -10.0
+	_version_label.offset_top = -38.0
+	_version_label.offset_right = 220.0
+	_version_label.offset_bottom = -12.0
+	_version_label.z_index = 20
 	_version_label.add_theme_font_size_override("font_size", 16)
-	_version_label.add_theme_color_override("font_color", Color(0.82, 0.84, 0.79, 0.9))
+	_version_label.add_theme_color_override("font_color", Color(0.82, 0.84, 0.79, 0.95))
 	add_child(_version_label)
 
 	_release_request = HTTPRequest.new()
@@ -91,7 +110,7 @@ func _on_release_check_completed(result: int, response_code: int, _headers: Pack
 			break
 	if _latest_apk_url.is_empty() or not _is_newer_version(_latest_version, CURRENT_VERSION):
 		_latest_apk_url = ""
-		_update_button.text = "Обновлений нет"
+		_update_button.text = "Уже обновлено"
 		_version_label.text = "Версия " + CURRENT_VERSION + " • актуальна"
 		return
 	_update_button.text = "Скачать " + _latest_version
