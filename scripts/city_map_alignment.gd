@@ -1,7 +1,7 @@
 extends Node3D
 
 const WorldLayout = preload("res://scripts/world_layout.gd")
-## Fits the imported city to the real world scale and anchors its lowest geometry to ground.
+## Fits the imported city to the real world scale and seats it on the permanent region platform.
 
 @export var map_path: NodePath = NodePath("../CityMap")
 @export var target_region: Vector2i = Vector2i(50, 50)
@@ -38,7 +38,7 @@ func _align_city_map() -> void:
 	var local_center := local_bounds.get_center()
 	city_map.global_position = Vector3(
 		target.x - local_center.x * scale_factor,
-		-local_bounds.position.y * scale_factor,
+		WorldLayout.PLATFORM_TOP_Y - local_bounds.position.y * scale_factor,
 		target.z - local_center.z * scale_factor
 	)
 	await get_tree().process_frame
@@ -47,8 +47,8 @@ func _align_city_map() -> void:
 	if not grounded_bounds.has_volume():
 		push_error("CityMapAlignment: city bounds became invalid after scaling.")
 		return
-	if absf(grounded_bounds.position.y) > 0.05:
-		push_error("CityMapAlignment: ground alignment failed; lowest geometry Y=%f" % grounded_bounds.position.y)
+	if absf(grounded_bounds.position.y - WorldLayout.PLATFORM_TOP_Y) > 0.05:
+		push_error("CityMapAlignment: platform alignment failed; lowest geometry Y=%f, platform top Y=%f" % [grounded_bounds.position.y, WorldLayout.PLATFORM_TOP_Y])
 		return
 
 	_add_building_collisions(city_map)
@@ -59,7 +59,8 @@ func _align_city_map() -> void:
 		" source units -> ", target_tallest_building_height, "m",
 		", scale factor=", scale_factor,
 		", city bounds=", final_bounds.size,
-		", ground Y=", final_bounds.position.y,
+		", platform top Y=", WorldLayout.PLATFORM_TOP_Y,
+		", city bottom Y=", final_bounds.position.y,
 		", region center=", target
 	)
 
@@ -122,9 +123,12 @@ func _collect_world_bounds(root: Node3D) -> AABB:
 	return combined if found else AABB()
 
 func _add_building_collisions(root: Node3D) -> void:
-	# Preserve imported GLB materials/textures; make substantial building meshes solid.
+	# Build collision bodies as siblings under CityMap. This preserves every
+	# imported mesh transform and avoids relying on MeshInstance3D helper nodes.
 	var nodes: Array[Node] = [root]
 	var collision_count := 0
+	var skipped_count := 0
+	var inverse_root := root.global_transform.affine_inverse()
 	while not nodes.is_empty():
 		var node: Node = nodes.pop_back()
 		for child in node.get_children():
@@ -134,9 +138,23 @@ func _add_building_collisions(root: Node3D) -> void:
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
 			continue
-		var bounds: AABB = mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
-		if bounds.size.y < 2.5 or bounds.size.x < 1.0 or bounds.size.z < 1.0:
+		var shape := mesh_instance.mesh.create_trimesh_shape()
+		if shape == null:
+			skipped_count += 1
 			continue
-		mesh_instance.create_trimesh_collision()
+		var body := StaticBody3D.new()
+		body.name = "CityCollision_%03d" % collision_count
+		body.collision_layer = 1
+		body.collision_mask = 1
+		body.transform = inverse_root * mesh_instance.global_transform
+		var collision := CollisionShape3D.new()
+		collision.name = "CollisionShape3D"
+		collision.shape = shape
+		body.add_child(collision)
+		root.add_child(body)
 		collision_count += 1
-	print("CityMapAlignment: generated static collision for ", collision_count, " city meshes; imported GLB materials retained.")
+	print(
+		"CityMapAlignment: static collision bodies=", collision_count,
+		", meshes skipped=", skipped_count,
+		", source meshes inspected; platform top Y=", WorldLayout.PLATFORM_TOP_Y
+	)
