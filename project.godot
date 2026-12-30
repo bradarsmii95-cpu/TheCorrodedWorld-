@@ -1,11 +1,10 @@
 ; Engine configuration file.
 ; The project is created for Godot 4.8 Standard.
 
-config_version=5
-
 [application]
 
 config/name="The Corroded World"
+config/icon="res://file_00000000b3fc921094dd071e60253135.png"
 run/main_scene="res://scenes/world.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
