@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-android:
-    name: Build Android APK
+    name: Build Android Release APK
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.8
@@ -53,17 +53,31 @@ jobs:
           EOF
 
       - name: Prepare project
-        run: |
-          godot --headless --editor --path . --quit
+        run: godot --headless --editor --path . --quit
 
-      - name: Export Android APK
+      - name: Export signed Release APK and verify it
         run: |
-          godot --headless --path . --export-debug "Android" build/TheCorrodedWorld-debug.apk
+          set -euo pipefail
+          RELEASE_KEYSTORE="$HOME/.android/corrodedworld-release.keystore"
+          RELEASE_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -noprompt -v \
+            -keystore "$RELEASE_KEYSTORE" \
+            -storepass "$RELEASE_PASSWORD" \
+            -alias corrodedworld \
+            -keypass "$RELEASE_PASSWORD" \
+            -dname "CN=The Corroded World Test Build,O=The Corroded World,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RELEASE_KEYSTORE"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="corrodedworld"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$RELEASE_PASSWORD"
+          godot --headless --path . --export-release "Android" build/TheCorrodedWorld-release.apk
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/TheCorrodedWorld-release.apk
+          test -s build/TheCorrodedWorld-release.apk
 
-      - name: Upload APK
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: TheCorrodedWorld-debug-apk
-          path: build/TheCorrodedWorld-debug.apk
+          name: TheCorrodedWorld-release-apk
+          path: build/TheCorrodedWorld-release.apk
           if-no-files-found: error
           retention-days: 14
