@@ -92,6 +92,8 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="corrodedworld"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
           godot --headless --path . --export-release "Android" build/TheCorrodedWorld-release.apk
+          # Re-sign with all Android signature schemes, including v1 for OEM installer compatibility.
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" sign --verbose --ks "$RELEASE_KEYSTORE" --ks-key-alias corrodedworld --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true build/TheCorrodedWorld-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose --print-certs build/TheCorrodedWorld-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/zipalign" -c -P 16 -v 4 build/TheCorrodedWorld-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump badging build/TheCorrodedWorld-release.apk | tee build/apk-badging.txt
