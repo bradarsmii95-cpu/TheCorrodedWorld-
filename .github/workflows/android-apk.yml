@@ -29,7 +29,7 @@ jobs:
       - name: Install download utility
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends curl ca-certificates jq
+          apt-get install -y --no-install-recommends curl ca-certificates jq nodejs npm
 
       - name: Download city map asset
         run: |
@@ -40,6 +40,10 @@ jobs:
             -o assets/city/city_map.glb
           test "$(stat -c '%s' assets/city/city_map.glb)" = "36496268"
           echo "da695772f33471aeaa9a7119f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  assets/city/city_map.glb" | sha256sum -c -
+          npx --yes @gltf-transform/cli@4.5.1 png assets/city/city_map.glb assets/city/city_map_png.glb --formats "*"
+          mv assets/city/city_map_png.glb assets/city/city_map.glb
+          test -s assets/city/city_map.glb
+          echo "Converted embedded WebP textures to Godot-compatible PNG."
 
       - name: Install Android build dependencies
         run: |
