@@ -5,18 +5,25 @@ extends CharacterBody3D
 @export var mouse_sensitivity: float = 0.0025
 @export var touch_sensitivity: float = 0.0035
 @export var gamepad_look_speed: float = 2.2
-@export var spawn_position: Vector3 = Vector3(100.0, 0.0, 175.0)
+@export var spawn_position: Vector3 = Vector3(100.0, 0.0, 100.0)
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var touch_controls: TouchControls = $"../HUD/TouchControls"
 
 var camera_pitch: float = 0.0
 var _game_active := false
+var _flight_mode := false
+var _flight_vertical_input := 0.0
 
 func _ready() -> void:
 	touch_controls.look_delta.connect(_on_touch_look)
 	set_physics_process(false)
 	set_process_unhandled_input(false)
+
+func set_spawn_position(value: Vector3) -> void:
+	spawn_position = value
+	if not _game_active:
+		global_position = spawn_position
 
 func set_game_active(active: bool) -> void:
 	_game_active = active
@@ -26,11 +33,25 @@ func set_game_active(active: bool) -> void:
 		velocity = Vector3.ZERO
 
 func respawn() -> void:
+	_flight_mode = false
+	_flight_vertical_input = 0.0
 	global_position = spawn_position
 	velocity = Vector3.ZERO
 	rotation = Vector3.ZERO
 	camera_pitch = 0.0
 	camera_pivot.rotation = Vector3.ZERO
+
+func jump() -> void:
+	if _game_active and not _flight_mode and is_on_floor():
+		velocity.y = sqrt(2.0 * gravity * 0.45)
+
+func set_flight_mode(enabled: bool) -> void:
+	_flight_mode = enabled
+	_flight_vertical_input = 0.0
+	velocity.y = 0.0
+
+func set_flight_vertical_input(value: float) -> void:
+	_flight_vertical_input = clampf(value, -1.0, 1.0)
 
 func _physics_process(delta: float) -> void:
 	var input_vector := touch_controls.movement
@@ -54,7 +75,9 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_direction.x * move_speed
 	velocity.z = move_direction.z * move_speed
 
-	if not is_on_floor():
+	if _flight_mode:
+		velocity.y = _flight_vertical_input * move_speed
+	elif not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
 		velocity.y = 0.0
