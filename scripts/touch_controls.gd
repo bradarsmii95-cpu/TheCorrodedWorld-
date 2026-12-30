@@ -2,8 +2,10 @@ class_name TouchControls
 extends Control
 
 signal look_delta(delta: Vector2)
+signal game_started
+signal respawn_requested
 
-const CURRENT_VERSION := "0.1.7"
+const CURRENT_VERSION := "0.1.8"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
@@ -15,48 +17,132 @@ var _movement_touch: int = -1
 var _look_touch: int = -1
 var _look_last_position: Vector2 = Vector2.ZERO
 var _update_button: Button
+var _continue_button: Button
+var _menu_button: Button
+var _menu_overlay: ColorRect
+var _menu_status: Label
 var _version_label: Label
 var _release_request: HTTPRequest
 var _latest_apk_url := ""
 var _latest_version := ""
+var _game_active := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_PASS
-	_build_update_ui()
+	_build_menu_ui()
+	_build_update_request()
+	_show_menu(true)
 	queue_redraw()
 
-func _build_update_ui() -> void:
-	_update_button = Button.new()
-	_update_button.name = "UpdateButton"
-	_update_button.text = "Обновить"
-	_update_button.anchor_left = 1.0
-	_update_button.anchor_right = 1.0
-	_update_button.offset_left = -224.0
-	_update_button.offset_right = -20.0
-	_update_button.offset_top = 20.0
-	_update_button.offset_bottom = 72.0
-	_update_button.custom_minimum_size = Vector2(204.0, 52.0)
-	_update_button.z_index = 20
-	_update_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	_update_button.add_theme_font_size_override("font_size", 18)
-	var button_style := StyleBoxFlat.new()
-	button_style.bg_color = Color(0.16, 0.18, 0.16, 0.96)
-	button_style.border_color = Color(0.82, 0.38, 0.12, 1.0)
-	button_style.set_border_width_all(2)
-	button_style.set_corner_radius_all(8)
-	button_style.content_margin_left = 12.0
-	button_style.content_margin_right = 12.0
-	button_style.content_margin_top = 8.0
-	button_style.content_margin_bottom = 8.0
-	_update_button.add_theme_stylebox_override("normal", button_style)
-	var hover_style := button_style.duplicate() as StyleBoxFlat
-	hover_style.bg_color = Color(0.24, 0.22, 0.17, 1.0)
-	_update_button.add_theme_stylebox_override("hover", hover_style)
-	_update_button.add_theme_color_override("font_color", Color(0.94, 0.91, 0.82, 1.0))
-	_update_button.pressed.connect(_check_for_update)
-	add_child(_update_button)
+func _build_menu_ui() -> void:
+	_menu_button = Button.new()
+	_menu_button.name = "MenuButton"
+	_menu_button.text = "⋯"
+	_menu_button.position = Vector2(20.0, 20.0)
+	_menu_button.size = Vector2(64.0, 54.0)
+	_menu_button.z_index = 20
+	_menu_button.visible = false
+	_style_button(_menu_button, 30)
+	_menu_button.add_theme_font_size_override("font_size", 30)
+	_menu_button.pressed.connect(_toggle_menu)
+	add_child(_menu_button)
 
+	_menu_overlay = ColorRect.new()
+	_menu_overlay.name = "StartMenu"
+	_menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu_overlay.color = Color(0.025, 0.035, 0.03, 0.88)
+	_menu_overlay.z_index = 30
+	_menu_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_menu_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu_overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(440.0, 0.0)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.075, 0.09, 0.08, 0.98)
+	panel_style.border_color = Color(0.72, 0.34, 0.12, 1.0)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(10)
+	panel_style.content_margin_left = 28.0
+	panel_style.content_margin_right = 28.0
+	panel_style.content_margin_top = 24.0
+	panel_style.content_margin_bottom = 24.0
+	panel.add_theme_stylebox_override("panel", panel_style)
+	center.add_child(panel)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	panel.add_child(column)
+
+	var title := Label.new()
+	title.text = "THE CORRODED WORLD"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color(0.88, 0.83, 0.72, 1.0))
+	column.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "ЗАБРОШЕННЫЙ ГОРОД"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 14)
+	subtitle.add_theme_color_override("font_color", Color(0.58, 0.63, 0.57, 1.0))
+	column.add_child(subtitle)
+
+	_continue_button = Button.new()
+	_continue_button.text = "Начать игру"
+	_continue_button.custom_minimum_size = Vector2(0.0, 58.0)
+	_style_button(_continue_button, 20)
+	_continue_button.pressed.connect(_on_continue_pressed)
+	column.add_child(_continue_button)
+
+	_update_button = Button.new()
+	_update_button.text = "Проверить обновление"
+	_update_button.custom_minimum_size = Vector2(0.0, 54.0)
+	_style_button(_update_button, 18)
+	_update_button.pressed.connect(_check_for_update)
+	column.add_child(_update_button)
+
+	var respawn_button := Button.new()
+	respawn_button.text = "Респаун"
+	respawn_button.custom_minimum_size = Vector2(0.0, 54.0)
+	_style_button(respawn_button, 18)
+	respawn_button.pressed.connect(_on_respawn_pressed)
+	column.add_child(respawn_button)
+
+	_menu_status = Label.new()
+	_menu_status.text = "Версия " + CURRENT_VERSION
+	_menu_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_menu_status.add_theme_font_size_override("font_size", 14)
+	_menu_status.add_theme_color_override("font_color", Color(0.68, 0.72, 0.66, 1.0))
+	column.add_child(_menu_status)
+
+func _style_button(button: Button, font_size: int) -> void:
+	button.z_index = 31
+	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_color_override("font_color", Color(0.94, 0.91, 0.82, 1.0))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.86, 1.0))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.14, 0.17, 0.15, 1.0)
+	normal.border_color = Color(0.72, 0.34, 0.12, 1.0)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(7)
+	normal.content_margin_left = 12.0
+	normal.content_margin_right = 12.0
+	normal.content_margin_top = 8.0
+	normal.content_margin_bottom = 8.0
+	button.add_theme_stylebox_override("normal", normal)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.22, 0.23, 0.18, 1.0)
+	button.add_theme_stylebox_override("hover", hover)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.28, 0.2, 0.14, 1.0)
+	button.add_theme_stylebox_override("pressed", pressed)
+
+func _build_update_request() -> void:
 	_version_label = Label.new()
 	_version_label.name = "VersionLabel"
 	_version_label.text = "Версия " + CURRENT_VERSION
@@ -78,6 +164,31 @@ func _build_update_ui() -> void:
 	_release_request.request_completed.connect(_on_release_check_completed)
 	add_child(_release_request)
 
+func _show_menu(show: bool) -> void:
+	_menu_overlay.visible = show
+	_menu_button.visible = _game_active
+	_continue_button.text = "Продолжить игру" if _game_active else "Начать игру"
+	if show:
+		movement = Vector2.ZERO
+		_movement_touch = -1
+		_look_touch = -1
+		queue_redraw()
+
+func _toggle_menu() -> void:
+	if not _game_active:
+		return
+	_show_menu(not _menu_overlay.visible)
+
+func _on_continue_pressed() -> void:
+	if not _game_active:
+		_game_active = true
+		game_started.emit()
+	_show_menu(false)
+
+func _on_respawn_pressed() -> void:
+	respawn_requested.emit()
+	_show_menu(false)
+
 func _check_for_update() -> void:
 	if not _latest_apk_url.is_empty():
 		_open_update_page()
@@ -88,17 +199,18 @@ func _check_for_update() -> void:
 	if error != OK:
 		_update_button.disabled = false
 		_update_button.text = "Повторить проверку"
-		_version_label.text = "Не удалось проверить обновление"
+		_menu_status.text = "Не удалось проверить обновление"
 
 func _on_release_check_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	_update_button.disabled = false
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		_update_button.text = "Повторить проверку"
-		_version_label.text = "Проверка обновления недоступна"
+		_menu_status.text = "Проверка обновления недоступна"
 		return
 	var parsed = JSON.parse_string(body.get_string_from_utf8())
 	if not parsed is Dictionary:
 		_update_button.text = "Повторить проверку"
+		_menu_status.text = "Не удалось прочитать ответ GitHub"
 		return
 	var version_regex := RegEx.new()
 	version_regex.compile("(\\d+\\.\\d+\\.\\d+)")
@@ -110,11 +222,11 @@ func _on_release_check_completed(result: int, response_code: int, _headers: Pack
 			break
 	if _latest_apk_url.is_empty() or not _is_newer_version(_latest_version, CURRENT_VERSION):
 		_latest_apk_url = ""
-		_update_button.text = "Уже обновлено"
-		_version_label.text = "Версия " + CURRENT_VERSION + " • актуальна"
+		_update_button.text = "Проверить обновление"
+		_menu_status.text = "Версия " + CURRENT_VERSION + " • актуальна"
 		return
 	_update_button.text = "Скачать " + _latest_version
-	_version_label.text = "Доступна версия " + _latest_version
+	_menu_status.text = "Доступна версия " + _latest_version
 
 func _is_newer_version(candidate: String, current: String) -> bool:
 	var a := candidate.split(".")
@@ -127,12 +239,11 @@ func _is_newer_version(candidate: String, current: String) -> bool:
 	return false
 
 func _open_update_page() -> void:
-	if _latest_apk_url.is_empty():
-		return
-	# Android opens the APK download in the system browser; installation is confirmed by Android.
 	OS.shell_open(_latest_apk_url)
 
 func _gui_input(event: InputEvent) -> void:
+	if not _game_active or _menu_overlay.visible:
+		return
 	var center := Vector2(size.x * joystick_anchor.x, size.y * joystick_anchor.y)
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -163,6 +274,8 @@ func _update_movement(position: Vector2, center: Vector2) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if not _game_active or _menu_overlay.visible:
+		return
 	var center := Vector2(size.x * joystick_anchor.x, size.y * joystick_anchor.y)
 	var base_color := Color(0.72, 0.76, 0.72, joystick_opacity)
 	var knob_color := Color(0.90, 0.92, 0.88, minf(1.0, joystick_opacity + 0.12))
