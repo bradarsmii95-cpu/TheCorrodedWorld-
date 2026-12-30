@@ -42,7 +42,7 @@ func _align_city_map() -> void:
 		target.z - local_center.z * scale_factor
 	)
 	await get_tree().process_frame
-	_seat_buildings_on_platform(city_map)
+	_seat_buildings_on_platform(city_map, local_bounds.position.y)
 
 	var grounded_bounds := _collect_world_bounds(city_map)
 	if not grounded_bounds.has_volume():
@@ -109,7 +109,7 @@ func _find_tallest_building_height(root: Node3D) -> float:
 		tallest = maxf(tallest, (value as AABB).size.y)
 	return tallest
 
-func _seat_buildings_on_platform(root: Node3D) -> void:
+func _seat_buildings_on_platform(root: Node3D, platform_local_y: float) -> void:
 	var building_nodes: Array[Node3D] = []
 	var nodes: Array[Node] = [root]
 	while not nodes.is_empty():
@@ -119,12 +119,29 @@ func _seat_buildings_on_platform(root: Node3D) -> void:
 		if node is Node3D and node != root and str(node.name).begins_with("BuildingMesh"):
 			building_nodes.append(node as Node3D)
 
+	var inverse_root := root.global_transform.affine_inverse()
 	var seated_count := 0
 	for building in building_nodes:
-		var bounds := _collect_world_bounds(building)
-		if not bounds.has_volume():
+		var building_bounds := AABB()
+		var found := false
+		var subtree: Array[Node] = [building]
+		while not subtree.is_empty():
+			var item: Node = subtree.pop_back()
+			for child in item.get_children():
+				subtree.append(child)
+			if item is not MeshInstance3D:
+				continue
+			var mesh_node := item as MeshInstance3D
+			if mesh_node.mesh == null:
+				continue
+			var bounds: AABB = mesh_node.mesh.get_aabb() * (inverse_root * mesh_node.global_transform)
+			building_bounds = bounds if not found else building_bounds.merge(bounds)
+			found = true
+		if not found:
 			continue
-		building.global_position.y += WorldLayout.PLATFORM_TOP_Y - bounds.position.y
+		# BuildingMesh nodes are direct children of CityMap. Move in CityMap-local
+		# units; global-position edits under a scaled GLB root amplify the offset.
+		building.position.y += platform_local_y - building_bounds.position.y
 		seated_count += 1
 	print(
 		"CityMapAlignment: seated ", seated_count,
