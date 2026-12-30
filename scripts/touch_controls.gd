@@ -261,7 +261,7 @@ func _build_coordinates_ui() -> void:
 		_coordinate_labels.append(value_label)
 	_coordinates_panel.visible = false
 	add_child(_coordinates_panel)
-	_player = get_node_or_null("../Player") as CharacterBody3D
+	_player = get_node_or_null("../../Player") as CharacterBody3D
 
 func _process(_delta: float) -> void:
 	var show_coordinates := _game_active and not _menu_overlay.visible
