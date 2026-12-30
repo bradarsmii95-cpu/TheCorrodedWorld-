@@ -139,14 +139,12 @@ func _seat_buildings_on_platform(root: Node3D, platform_local_y: float) -> void:
 			found = true
 		if not found:
 			continue
-		# Convert the required CityMap-local vertical shift to world space,
-		# then update the complete global transform. BuildingMesh nodes are nested
-		# below transformed GLB containers, so editing local position.y is unsafe.
+		# Convert the vertical correction from CityMap-local space into the
+		# BuildingMesh parent's local basis (the GLB has transformed containers).
 		var local_delta := platform_local_y - building_bounds.position.y
-		var world_delta := root.global_transform.basis * Vector3(0.0, local_delta, 0.0)
-		var building_transform := building.global_transform
-		building_transform.origin += world_delta
-		building.global_transform = building_transform
+		var parent_to_root := inverse_root * building.get_parent().global_transform
+		var parent_delta := parent_to_root.basis.inverse() * Vector3(0.0, local_delta, 0.0)
+		building.position += parent_delta
 		seated_count += 1
 	print(
 		"CityMapAlignment: seated ", seated_count,
