@@ -56,20 +56,19 @@ jobs:
         run: godot --headless --editor --path . --quit
 
       - name: Export signed Release APK and verify it
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -eu
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
           RELEASE_KEYSTORE="$HOME/.android/corrodedworld-release.keystore"
-          RELEASE_PASSWORD="$(openssl rand -hex 24)"
-          keytool -genkeypair -noprompt -v \
-            -keystore "$RELEASE_KEYSTORE" \
-            -storepass "$RELEASE_PASSWORD" \
-            -alias corrodedworld \
-            -keypass "$RELEASE_PASSWORD" \
-            -dname "CN=The Corroded World Test Build,O=The Corroded World,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE"
+          test -s "$RELEASE_KEYSTORE"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RELEASE_KEYSTORE"
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="corrodedworld"
-          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$RELEASE_PASSWORD"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
           godot --headless --path . --export-release "Android" build/TheCorrodedWorld-release.apk
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose build/TheCorrodedWorld-release.apk
           test -s build/TheCorrodedWorld-release.apk
