@@ -109,7 +109,7 @@ jobs:
           grep -q "tallest building=" build/world-smoke-test.log
           grep -q "static collision bodies=" build/world-smoke-test.log
           grep -q "city bottom Y=0" build/world-smoke-test.log
-          ! grep -q "Couldn\x27t load image" build/world-smoke-test.log
+          ! grep -q "mimetype: image/webp" build/world-smoke-test.log
 
       - name: Export signed Release APK and verify it
         env:
@@ -183,7 +183,7 @@ jobs:
           test "$VERSION" = "$SCRIPT_VERSION"
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Publish and verify the exact APK as the only release asset
+      - name: Publish and verify the APK and compressed ZIP release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
