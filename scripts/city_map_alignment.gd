@@ -142,8 +142,11 @@ func _seat_buildings_on_platform(root: Node3D, platform_local_y: float) -> void:
 		# Convert the vertical correction from CityMap-local space into the
 		# BuildingMesh parent's local basis (the GLB has transformed containers).
 		var local_delta := platform_local_y - building_bounds.position.y
-		var parent_to_root := inverse_root * building.get_parent().global_transform
-		var parent_delta := parent_to_root.basis.inverse() * Vector3(0.0, local_delta, 0.0)
+		var building_parent := building.get_parent() as Node3D
+		if building_parent == null:
+			continue
+		var parent_to_root: Transform3D = inverse_root * building_parent.global_transform
+		var parent_delta: Vector3 = parent_to_root.basis.inverse() * Vector3(0.0, local_delta, 0.0)
 		building.position += parent_delta
 		seated_count += 1
 	print(
