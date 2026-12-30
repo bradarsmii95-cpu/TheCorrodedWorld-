@@ -15,7 +15,7 @@ func _ready() -> void:
 	_setup_materials()
 	_add_box("Road", Vector3(ROAD_WIDTH, 0.12, STREET_LENGTH), Vector3(0.0, 0.02, 0.0), road_material, false)
 	for side in [-1.0, 1.0]:
-		var sidewalk_x := side * (ROAD_WIDTH * 0.5 + SIDEWALK_WIDTH * 0.5)
+		var sidewalk_x: float = float(side) * (ROAD_WIDTH * 0.5 + SIDEWALK_WIDTH * 0.5)
 		_add_box("Sidewalk", Vector3(SIDEWALK_WIDTH, 0.22, STREET_LENGTH), Vector3(sidewalk_x, 0.08, 0.0), sidewalk_material, false)
 	_add_road_markings()
 	_add_authored_buildings()
