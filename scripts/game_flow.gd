@@ -6,6 +6,9 @@ extends Node
 
 func _ready() -> void:
 	player.set_game_active(false)
+	touch_controls.day_night_changed.connect($Sun.set_time_of_day)
+	touch_controls.look_sensitivity_changed.connect(player.set_touch_sensitivity)
+	touch_controls.run_mode_changed.connect(player.set_run_mode)
 	world_partition.set_process(false)
 	touch_controls.game_started.connect(_on_game_started)
 	touch_controls.respawn_requested.connect(_on_respawn_requested)
