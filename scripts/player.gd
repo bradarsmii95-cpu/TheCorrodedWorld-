@@ -65,5 +65,5 @@ func _on_touch_look(delta: Vector2) -> void:
 
 func _apply_look(delta: Vector2) -> void:
 	rotate_y(-delta.x)
-	camera_pitch = clamp(camera_pitch - delta.y, -1.35, 1.35)
+	camera_pitch = clamp(camera_pitch - delta.y, -1.30, 1.05)
 	camera_pivot.rotation.x = camera_pitch
