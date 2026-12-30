@@ -148,9 +148,10 @@ jobs:
       - name: Read app version
         id: app_version
         run: |
-          VERSION="$(sed -n 's/^version\/name="\([^"]*\)"/\1/p' export_presets.cfg)"
+          VERSION="$(grep -m1 '^version/name=' export_presets.cfg | cut -d '"' -f2 | tr -d '\r')"
           test -n "$VERSION"
-          SCRIPT_VERSION="$(sed -n 's/^const CURRENT_VERSION := "\([^"]*\)"/\1/p' scripts/touch_controls.gd)"
+          SCRIPT_VERSION="$(grep -m1 '^const CURRENT_VERSION := ' scripts/touch_controls.gd | cut -d '"' -f2 | tr -d '\r')"
+          test -n "$SCRIPT_VERSION"
           test "$VERSION" = "$SCRIPT_VERSION"
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
