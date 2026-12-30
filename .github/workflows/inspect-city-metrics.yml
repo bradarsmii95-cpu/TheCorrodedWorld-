@@ -1,4 +1,4 @@
-name: Inspect City GLB Metrics
+name: Inspect City GLB Metrics (hierarchy)
 
 on:
   push:
