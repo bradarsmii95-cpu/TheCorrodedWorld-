@@ -9,6 +9,9 @@ func _ready() -> void:
 	world_partition.set_process(false)
 	touch_controls.game_started.connect(_on_game_started)
 	touch_controls.respawn_requested.connect(_on_respawn_requested)
+	touch_controls.jump_requested.connect(player.jump)
+	touch_controls.flight_toggled.connect(player.set_flight_mode)
+	touch_controls.flight_vertical_changed.connect(player.set_flight_vertical_input)
 
 func _on_game_started() -> void:
 	player.set_game_active(true)
