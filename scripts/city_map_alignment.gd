@@ -1,7 +1,7 @@
 extends Node3D
 
 const WorldLayout = preload("res://scripts/world_layout.gd")
-## Scales the imported city against a human-sized player, then centers and grounds it.
+## Fits the imported city to the real world scale and anchors its lowest geometry to ground.
 
 @export var map_path: NodePath = NodePath("../CityMap")
 @export var target_region: Vector2i = Vector2i(50, 50)
@@ -17,44 +17,95 @@ func _align_city_map() -> void:
 		push_error("CityMapAlignment: imported city map node is missing.")
 		return
 
-	var original_bounds := _collect_world_bounds(city_map)
-	if not original_bounds.has_volume() or original_bounds.size.y <= 0.001:
+	var local_bounds := _collect_root_local_bounds(city_map)
+	var tallest_building_height := _find_tallest_building_height(city_map)
+	if not local_bounds.has_volume() or local_bounds.size.y <= 0.001:
 		push_error("CityMapAlignment: no valid visible mesh bounds found in imported city map.")
 		return
-
-	# The player capsule is 1.8 m tall. Set the tallest city geometry to a
-	# measured 326 m landmark (about 181 player-heights), rather than guessing
-	# a raw GLB multiplier such as x100 or x1000.
-	var scale_factor := target_tallest_building_height / original_bounds.size.y
-	city_map.scale *= Vector3.ONE * scale_factor
-	await get_tree().process_frame
-
-	var scaled_bounds := _collect_world_bounds(city_map)
-	if not scaled_bounds.has_volume():
-		push_error("CityMapAlignment: city bounds became invalid after scaling.")
+	if tallest_building_height <= 0.001:
+		push_error("CityMapAlignment: could not identify a BuildingMesh height.")
 		return
 
+	# Measure each imported BuildingMesh object independently. The current GLB's
+	# tallest building measures approximately 0.80006 source units; the target is 326 m.
+	var scale_factor := target_tallest_building_height / tallest_building_height
+	city_map.scale = Vector3.ONE * scale_factor
+
+	# Anchor the complete imported geometry to the region floor (Y=0), rather
+	# than offsetting an already transformed world-space AABB. Keep its X/Z
+	# center on the selected 200 m region.
 	var target := WorldLayout.region_origin(target_region)
-	var map_center := scaled_bounds.get_center()
-	city_map.global_position += Vector3(
-		target.x - map_center.x,
-		-scaled_bounds.position.y,
-		target.z - map_center.z
+	var local_center := local_bounds.get_center()
+	city_map.global_position = Vector3(
+		target.x - local_center.x * scale_factor,
+		-local_bounds.position.y * scale_factor,
+		target.z - local_center.z * scale_factor
 	)
+	await get_tree().process_frame
+
+	var grounded_bounds := _collect_world_bounds(city_map)
+	if not grounded_bounds.has_volume():
+		push_error("CityMapAlignment: city bounds became invalid after scaling.")
+		return
+	if absf(grounded_bounds.position.y) > 0.05:
+		push_error("CityMapAlignment: ground alignment failed; lowest geometry Y=%f" % grounded_bounds.position.y)
+		return
 
 	_add_building_collisions(city_map)
 
 	var final_bounds := _collect_world_bounds(city_map)
 	print(
-		"CityMapAlignment: original size=", original_bounds.size,
+		"CityMapAlignment: tallest building=", tallest_building_height,
+		" source units -> ", target_tallest_building_height, "m",
 		", scale factor=", scale_factor,
-		", final size=", final_bounds.size,
-		", player height=1.8m"
+		", city bounds=", final_bounds.size,
+		", ground Y=", final_bounds.position.y,
+		", region center=", target
 	)
 
 	var player := get_node_or_null(player_path) as Node3D
 	if player != null and player.has_method("set_spawn_position"):
 		player.call("set_spawn_position", Vector3(target.x, 0.0, target.z))
+
+func _collect_root_local_bounds(root: Node3D) -> AABB:
+	var combined := AABB()
+	var found := false
+	var nodes: Array[Node] = [root]
+	var inverse_root := root.global_transform.affine_inverse()
+	while not nodes.is_empty():
+		var node: Node = nodes.pop_back()
+		for child in node.get_children():
+			nodes.append(child)
+		if node is MeshInstance3D and node.mesh != null:
+			var mesh_node := node as MeshInstance3D
+			var bounds: AABB = mesh_node.mesh.get_aabb() * (inverse_root * mesh_node.global_transform)
+			combined = bounds if not found else combined.merge(bounds)
+			found = true
+	return combined if found else AABB()
+
+func _find_tallest_building_height(root: Node3D) -> float:
+	var building_bounds: Dictionary = {}
+	var nodes: Array[Node] = [root]
+	var inverse_root := root.global_transform.affine_inverse()
+	while not nodes.is_empty():
+		var node: Node = nodes.pop_back()
+		for child in node.get_children():
+			nodes.append(child)
+		if node is not MeshInstance3D or (node as MeshInstance3D).mesh == null:
+			continue
+		var mesh_node := node as MeshInstance3D
+		var building := mesh_node.get_parent()
+		if building == null or not building.name.begins_with("BuildingMesh"):
+			continue
+		var bounds: AABB = mesh_node.mesh.get_aabb() * (inverse_root * mesh_node.global_transform)
+		if building_bounds.has(building):
+			building_bounds[building] = (building_bounds[building] as AABB).merge(bounds)
+		else:
+			building_bounds[building] = bounds
+	var tallest := 0.0
+	for value in building_bounds.values():
+		tallest = maxf(tallest, (value as AABB).size.y)
+	return tallest
 
 func _collect_world_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
@@ -70,10 +121,8 @@ func _collect_world_bounds(root: Node3D) -> AABB:
 			found = true
 	return combined if found else AABB()
 
-
 func _add_building_collisions(root: Node3D) -> void:
-	# Preserve the imported GLB materials/textures. Add static triangle collision
-	# only to substantial meshes; tiny decorative details remain non-solid.
+	# Preserve imported GLB materials/textures; make substantial building meshes solid.
 	var nodes: Array[Node] = [root]
 	var collision_count := 0
 	while not nodes.is_empty():
