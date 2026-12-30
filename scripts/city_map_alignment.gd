@@ -31,9 +31,9 @@ func _align_city_map() -> void:
 	var scale_factor := target_tallest_building_height / tallest_building_height
 	city_map.scale = Vector3.ONE * scale_factor
 
-	# Anchor the complete imported geometry to the region floor (Y=0), rather
-	# than offsetting an already transformed world-space AABB. Keep its X/Z
-	# center on the selected 200 m region.
+	# Center the complete city footprint on the existing streamed region platform.
+	# The GLB contains separate building meshes with different source Y minima;
+	# moving only the whole root leaves most buildings suspended above the floor.
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := local_bounds.get_center()
 	city_map.global_position = Vector3(
@@ -42,6 +42,7 @@ func _align_city_map() -> void:
 		target.z - local_center.z * scale_factor
 	)
 	await get_tree().process_frame
+	_seat_buildings_on_platform(city_map)
 
 	var grounded_bounds := _collect_world_bounds(city_map)
 	if not grounded_bounds.has_volume():
@@ -107,6 +108,28 @@ func _find_tallest_building_height(root: Node3D) -> float:
 	for value in building_bounds.values():
 		tallest = maxf(tallest, (value as AABB).size.y)
 	return tallest
+
+func _seat_buildings_on_platform(root: Node3D) -> void:
+	var building_nodes: Array[Node3D] = []
+	var nodes: Array[Node] = [root]
+	while not nodes.is_empty():
+		var node: Node = nodes.pop_back()
+		for child in node.get_children():
+			nodes.append(child)
+		if node is Node3D and node != root and str(node.name).begins_with("BuildingMesh"):
+			building_nodes.append(node as Node3D)
+
+	var seated_count := 0
+	for building in building_nodes:
+		var bounds := _collect_world_bounds(building)
+		if not bounds.has_volume():
+			continue
+		building.global_position.y += WorldLayout.PLATFORM_TOP_Y - bounds.position.y
+		seated_count += 1
+	print(
+		"CityMapAlignment: seated ", seated_count,
+		" separate building groups on platform Y=", WorldLayout.PLATFORM_TOP_Y
+	)
 
 func _collect_world_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
