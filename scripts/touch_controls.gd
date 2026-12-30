@@ -3,7 +3,7 @@ extends Control
 
 signal look_delta(delta: Vector2)
 
-const CURRENT_VERSION := "0.1.6"
+const CURRENT_VERSION := "0.1.7"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)

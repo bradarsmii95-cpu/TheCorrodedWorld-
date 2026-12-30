@@ -18,6 +18,7 @@ static func save_region(region_id: String, payload: Dictionary) -> bool:
 	if file == null:
 		return false
 	file.store_string(JSON.stringify(payload))
+	file.flush()
 	var write_error := file.get_error()
 	file.close()
 	return write_error == OK

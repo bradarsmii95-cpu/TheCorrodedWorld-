@@ -135,6 +135,8 @@ jobs:
         run: |
           VERSION="$(sed -n 's/^version\/name="\([^"]*\)"/\1/p' export_presets.cfg)"
           test -n "$VERSION"
+          SCRIPT_VERSION="$(sed -n 's/^const CURRENT_VERSION := "\([^"]*\)"/\1/p' scripts/touch_controls.gd)"
+          test "$VERSION" = "$SCRIPT_VERSION"
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Publish direct APK download
