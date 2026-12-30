@@ -39,7 +39,7 @@ func _gui_input(event: InputEvent) -> void:
 			var center := Vector2(size.x * joystick_anchor.x, size.y * joystick_anchor.y)
 			_update_movement(event.position, center)
 		elif event.index == _look_touch and event.position.y <= size.y * 0.70:
-			var delta := event.position - _look_last_position
+			var delta: Vector2 = event.position - _look_last_position
 			_look_last_position = event.position
 			look_delta.emit(delta)
 
