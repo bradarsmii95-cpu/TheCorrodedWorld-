@@ -117,6 +117,14 @@ jobs:
           unzip -t TheCorrodedWorld-download.zip
           test -s TheCorrodedWorld-download.zip
 
+      - name: Upload signed APK using the previously working GitHub download format
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheCorrodedWorld-release-apk
+          path: build/TheCorrodedWorld-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Read app version
         id: app_version
         run: |
