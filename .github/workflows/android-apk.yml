@@ -97,11 +97,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION="$(sed -n 's/^version\/name="\([^"]*\)"/\1/p' export_presets.cfg)"
+          test -n "$VERSION"
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Publish latest APK for in-game updates
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Latest Android build
+          name: The Corroded World ${{ steps.app_version.outputs.value }}
           prerelease: true
           make_latest: false
           files: build/TheCorrodedWorld-release.apk

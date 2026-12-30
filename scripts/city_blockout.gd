@@ -1,4 +1,6 @@
 extends Node3D
+
+const WorldScale = preload("res://scripts/world_scale.gd")
 ## Fixed first-street blockout. Building dimensions and positions are authored here,
 ## not generated randomly, so this remains a deterministic hand-built test space.
 ## All dimensions below are meters, converted through the shared world scale.

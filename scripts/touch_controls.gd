@@ -3,12 +3,12 @@ extends Control
 
 signal look_delta(delta: Vector2)
 
-const CURRENT_VERSION := "0.1.2"
+const CURRENT_VERSION := "0.1.3"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
 @export_range(0.1, 1.0, 0.05) var joystick_opacity: float = 0.68
-@export var joystick_radius: float = 68.0
+@export var joystick_radius: float = 88.4
 
 var movement: Vector2 = Vector2.ZERO
 var _movement_touch: int = -1
@@ -81,7 +81,10 @@ func _on_release_check_completed(result: int, response_code: int, _headers: Pack
 	if not parsed is Dictionary:
 		_update_button.text = "Повторить проверку"
 		return
-	_latest_version = str(parsed.get("name", parsed.get("tag_name", ""))).trim_prefix("v")
+	var version_regex := RegEx.new()
+	version_regex.compile("(\\d+\\.\\d+\\.\\d+)")
+	var version_match := version_regex.search(str(parsed.get("name", "")))
+	_latest_version = version_match.get_string() if version_match != null else str(parsed.get("tag_name", "")).trim_prefix("v")
 	for asset in parsed.get("assets", []):
 		if str(asset.get("name", "")).ends_with(".apk"):
 			_latest_apk_url = str(asset.get("browser_download_url", ""))
