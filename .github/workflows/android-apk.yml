@@ -57,7 +57,7 @@ jobs:
 
       - name: Export signed Release APK and verify it
         run: |
-          set -euo pipefail
+          set -eu
           RELEASE_KEYSTORE="$HOME/.android/corrodedworld-release.keystore"
           RELEASE_PASSWORD="$(openssl rand -hex 24)"
           keytool -genkeypair -noprompt -v \
