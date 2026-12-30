@@ -42,6 +42,8 @@ func _align_city_map() -> void:
 		target.z - map_center.z
 	)
 
+	_add_building_collisions(city_map)
+
 	var final_bounds := _collect_world_bounds(city_map)
 	print(
 		"CityMapAlignment: original size=", original_bounds.size,
@@ -67,3 +69,25 @@ func _collect_world_bounds(root: Node3D) -> AABB:
 			combined = bounds if not found else combined.merge(bounds)
 			found = true
 	return combined if found else AABB()
+
+
+func _add_building_collisions(root: Node3D) -> void:
+	# Preserve the imported GLB materials/textures. Add static triangle collision
+	# only to substantial meshes; tiny decorative details remain non-solid.
+	var nodes: Array[Node] = [root]
+	var collision_count := 0
+	while not nodes.is_empty():
+		var node: Node = nodes.pop_back()
+		for child in node.get_children():
+			nodes.append(child)
+		if not node is MeshInstance3D:
+			continue
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		var bounds: AABB = mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
+		if bounds.size.y < 2.5 or bounds.size.x < 1.0 or bounds.size.z < 1.0:
+			continue
+		mesh_instance.create_trimesh_collision()
+		collision_count += 1
+	print("CityMapAlignment: generated static collision for ", collision_count, " city meshes; imported GLB materials retained.")
