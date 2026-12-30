@@ -5,7 +5,7 @@ signal look_delta(delta: Vector2)
 signal game_started
 signal respawn_requested
 
-const CURRENT_VERSION := "0.1.8"
+const CURRENT_VERSION := "0.1.9"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
