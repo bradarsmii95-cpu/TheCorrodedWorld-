@@ -44,6 +44,7 @@ func _align_city_map() -> void:
 	await get_tree().process_frame
 	_seat_buildings_on_platform(city_map, local_bounds.position.y)
 	await get_tree().process_frame
+	print("CityRootAfterSeat: scale=", city_map.scale, " global_position=", city_map.global_position, " bounds=", _collect_world_bounds(city_map))
 
 	var grounded_bounds := _collect_world_bounds(city_map)
 	if not grounded_bounds.has_volume():
@@ -148,7 +149,10 @@ func _seat_buildings_on_platform(root: Node3D, platform_local_y: float) -> void:
 			continue
 		var parent_to_root: Transform3D = inverse_root * building_parent.global_transform
 		var parent_delta: Vector3 = parent_to_root.basis.inverse() * Vector3(0.0, local_delta, 0.0)
+		var before_position := building.position
 		building.position += parent_delta
+		if seated_count < 3:
+			print("CitySeatDebug: ", building.name, " bounds=", building_bounds, " parent=", building_parent.name, " parent_basis=", parent_to_root.basis, " before_pos=", before_position, " after_pos=", building.position, " delta=", parent_delta)
 		seated_count += 1
 	print(
 		"CityMapAlignment: seated ", seated_count,
