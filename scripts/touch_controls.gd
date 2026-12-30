@@ -11,7 +11,7 @@ signal run_mode_changed(enabled: bool)
 signal day_night_changed(hour: float)
 signal look_sensitivity_changed(value: float)
 
-const CURRENT_VERSION := "0.1.13"
+const CURRENT_VERSION := "0.1.14"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
@@ -29,6 +29,16 @@ var _menu_overlay: ColorRect
 var _menu_status: Label
 var _version_label: Label
 var _release_request: HTTPRequest
+var _download_request: HTTPRequest
+var _download_timer: Timer
+var _update_overlay: ColorRect
+var _update_status: Label
+var _update_progress: ProgressBar
+var _update_action_button: Button
+var _update_cancel_button: Button
+var _download_path := ""
+var _download_in_progress := false
+var _download_body_size := -1
 var _latest_apk_url := ""
 var _latest_version := ""
 var _game_active := false
@@ -49,6 +59,7 @@ func _ready() -> void:
 	_build_menu_ui()
 	_build_action_buttons()
 	_build_update_request()
+	_build_update_ui()
 	_show_menu(true)
 	queue_redraw()
 
@@ -402,7 +413,219 @@ func _is_newer_version(candidate: String, current: String) -> bool:
 	return false
 
 func _open_update_page() -> void:
-	OS.shell_open(_latest_apk_url)
+	_start_apk_download()
+
+func _build_update_ui() -> void:
+	_update_overlay = ColorRect.new()
+	_update_overlay.name = "UpdateOverlay"
+	_update_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_update_overlay.color = Color(0.015, 0.022, 0.018, 0.94)
+	_update_overlay.z_index = 80
+	_update_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_update_overlay.visible = false
+	add_child(_update_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_update_overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(460.0, 0.0)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.075, 0.09, 0.08, 1.0)
+	panel_style.border_color = Color(0.72, 0.34, 0.12, 1.0)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(10)
+	panel_style.content_margin_left = 26.0
+	panel_style.content_margin_right = 26.0
+	panel_style.content_margin_top = 24.0
+	panel_style.content_margin_bottom = 24.0
+	panel.add_theme_stylebox_override("panel", panel_style)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 16)
+	panel.add_child(column)
+	var title := Label.new()
+	title.text = "ОБНОВЛЕНИЕ ИГРЫ"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 23)
+	column.add_child(title)
+	_update_status = Label.new()
+	_update_status.text = "Подготовка загрузки..."
+	_update_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_update_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_update_status.add_theme_font_size_override("font_size", 16)
+	column.add_child(_update_status)
+	_update_progress = ProgressBar.new()
+	_update_progress.custom_minimum_size = Vector2(0.0, 28.0)
+	_update_progress.min_value = 0.0
+	_update_progress.max_value = 100.0
+	_update_progress.value = 0.0
+	_update_progress.show_percentage = true
+	column.add_child(_update_progress)
+	_update_action_button = Button.new()
+	_update_action_button.text = "Установить обновление"
+	_update_action_button.custom_minimum_size = Vector2(0.0, 54.0)
+	_style_button(_update_action_button, 18)
+	_update_action_button.pressed.connect(_on_update_action_pressed)
+	_update_action_button.visible = false
+	column.add_child(_update_action_button)
+	_update_cancel_button = Button.new()
+	_update_cancel_button.text = "Отмена"
+	_update_cancel_button.custom_minimum_size = Vector2(0.0, 48.0)
+	_style_button(_update_cancel_button, 17)
+	_update_cancel_button.pressed.connect(_cancel_apk_download)
+	column.add_child(_update_cancel_button)
+
+func _start_apk_download() -> void:
+	if _latest_apk_url.is_empty() or _download_in_progress:
+		return
+	var update_dir := "user://updates"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(update_dir))
+	_download_path = update_dir + "/TheCorrodedWorld-update.apk"
+	if FileAccess.file_exists(_download_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_download_path))
+	_download_request = HTTPRequest.new()
+	_download_request.timeout = 0.0
+	_download_request.max_redirects = 12
+	_download_request.download_file = _download_path
+	_download_request.request_completed.connect(_on_apk_download_completed)
+	add_child(_download_request)
+	_download_in_progress = true
+	_download_body_size = -1
+	_update_status.text = "Подключение к GitHub..."
+	_update_progress.value = 0.0
+	_update_progress.max_value = 100.0
+	_update_progress.show_percentage = false
+	_update_action_button.visible = false
+	_update_cancel_button.visible = true
+	_update_cancel_button.disabled = false
+	_update_cancel_button.text = "Отмена"
+	_update_overlay.visible = true
+	_main_menu_center.visible = false
+	_settings_center.visible = false
+	_download_timer = Timer.new()
+	_download_timer.wait_time = 0.2
+	_download_timer.timeout.connect(_refresh_download_progress)
+	add_child(_download_timer)
+	_download_timer.start()
+	var error := _download_request.request(_latest_apk_url, ["User-Agent: TheCorrodedWorld-Android"])
+	if error != OK:
+		_finish_download_error("Не удалось начать загрузку. Проверь интернет и попробуй снова.")
+
+func _refresh_download_progress() -> void:
+	if not _download_in_progress or _download_request == null:
+		return
+	var downloaded := _download_request.get_downloaded_bytes()
+	var total := _download_request.get_body_size()
+	if total > 0:
+		_download_body_size = total
+		_update_progress.max_value = total
+		_update_progress.value = downloaded
+		var percent := int(float(downloaded) * 100.0 / float(total))
+		_update_status.text = "Загружаю APK... %d%%\n%s из %s" % [percent, _format_bytes(downloaded), _format_bytes(total)]
+	else:
+		_update_progress.max_value = maxf(1.0, float(downloaded + 1))
+		_update_progress.value = downloaded
+		_update_status.text = "Загружаю APK...\n%s получено" % _format_bytes(downloaded)
+
+func _format_bytes(value: int) -> String:
+	if value >= 1048576:
+		return "%.1f МБ" % (float(value) / 1048576.0)
+	return "%.0f КБ" % (float(value) / 1024.0)
+
+func _on_apk_download_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	_download_in_progress = false
+	if _download_timer != null:
+		_download_timer.stop()
+		_download_timer.queue_free()
+		_download_timer = null
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		_finish_download_error("Загрузка прервалась (HTTP %d). Попробуй ещё раз." % response_code)
+		return
+	if not FileAccess.file_exists(_download_path):
+		_finish_download_error("APK не сохранился. Попробуй ещё раз.")
+		return
+	var apk_file := FileAccess.open(_download_path, FileAccess.READ)
+	if apk_file == null:
+		_finish_download_error("Не удалось открыть загруженный APK.")
+		return
+	var file_size := apk_file.get_length()
+	var signature := apk_file.get_buffer(4)
+	if file_size < 1024 or signature.size() < 4 or signature[0] != 0x50 or signature[1] != 0x4B:
+		apk_file.close()
+		_finish_download_error("Файл повреждён или загрузился не полностью.")
+		return
+	if _download_body_size > 0 and file_size != _download_body_size:
+		apk_file.close()
+		_finish_download_error("Размер APK не совпадает с размером загрузки.")
+		return
+	apk_file.close()
+	_update_progress.max_value = 100.0
+	_update_progress.value = 100.0
+	_update_progress.show_percentage = true
+	_update_status.text = "APK загружен и проверен (%s).\nГотово к установке." % _format_bytes(file_size)
+	_update_action_button.text = "Установить обновление"
+	_update_action_button.visible = true
+	_update_action_button.disabled = false
+	_update_cancel_button.visible = false
+
+func _on_update_action_pressed() -> void:
+	if _download_in_progress or _download_path.is_empty():
+		return
+	if not Engine.has_singleton("CorrodedUpdater"):
+		_update_status.text = "Системный установщик недоступен в этой сборке."
+		return
+	var updater = Engine.get_singleton("CorrodedUpdater")
+	var result := str(updater.installApk(ProjectSettings.globalize_path(_download_path)))
+	match result:
+		"opened":
+			_update_status.text = "Открыт системный установщик Android. Подтверди обновление."
+			_update_action_button.text = "Открыть установщик снова"
+		"permission_required":
+			_update_status.text = "Разреши установку приложений для The Corroded World в настройках Android, затем вернись сюда."
+			_update_action_button.text = "Продолжить установку"
+		"file_missing":
+			_update_status.text = "APK не найден. Загрузку нужно повторить."
+			_update_action_button.visible = false
+			_latest_apk_url = ""
+		_:
+			_update_status.text = "Не удалось открыть системный установщик. Попробуй ещё раз."
+
+func _cancel_apk_download() -> void:
+	if _download_request != null and _download_in_progress:
+		_download_request.cancel_request()
+	_download_in_progress = false
+	if _download_timer != null:
+		_download_timer.stop()
+		_download_timer.queue_free()
+		_download_timer = null
+	if not _download_path.is_empty() and FileAccess.file_exists(_download_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_download_path))
+	if _download_request != null:
+		_download_request.queue_free()
+		_download_request = null
+	_update_overlay.visible = false
+	_main_menu_center.visible = true
+	_update_button.disabled = false
+	_update_button.text = "Скачать обновление"
+
+func _finish_download_error(message: String) -> void:
+	_download_in_progress = false
+	if _download_timer != null:
+		_download_timer.stop()
+		_download_timer.queue_free()
+		_download_timer = null
+	if _download_request != null:
+		_download_request.queue_free()
+		_download_request = null
+	if not _download_path.is_empty() and FileAccess.file_exists(_download_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_download_path))
+	_update_status.text = message
+	_update_action_button.visible = false
+	_update_cancel_button.text = "Закрыть"
+	_update_cancel_button.disabled = false
+	_update_button.disabled = false
+	_update_button.text = "Повторить загрузку"
+
 
 func _gui_input(event: InputEvent) -> void:
 	if not _game_active or _menu_overlay.visible:
