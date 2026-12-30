@@ -26,10 +26,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Node.js 22 for glTF texture conversion
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Install download utility
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends curl ca-certificates jq nodejs npm
+          apt-get install -y --no-install-recommends curl ca-certificates jq
 
       - name: Download city map asset
         run: |
