@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
 
-# 0.1.27: original city GLB restored; no destructive mesh cleanup.
+# 0.1.27: original city GLB restored; no destructive mesh cleanup. Node 22 conversion pipeline.
 # Release asset metadata lookup uses the canonical repository owner.
 # Authenticated release metadata request; no external CLI dependency.
 
