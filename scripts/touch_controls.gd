@@ -11,7 +11,7 @@ signal run_mode_changed(enabled: bool)
 signal day_night_changed(hour: float)
 signal look_sensitivity_changed(value: float)
 
-const CURRENT_VERSION := "0.1.20"
+const CURRENT_VERSION := "0.1.21"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
@@ -397,7 +397,7 @@ func _show_menu(show: bool) -> void:
 			_update_action_button_labels()
 		_movement_touch = -1
 		_look_touch = -1
-		queue_redraw()
+	queue_redraw()
 
 func _toggle_menu() -> void:
 	if not _game_active:
