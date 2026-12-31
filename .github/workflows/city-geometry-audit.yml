@@ -39,7 +39,7 @@ jobs:
           npx --yes @gltf-transform/cli@4.5.1 png assets/city/city_map.glb assets/city/city_map_png.glb --formats "*"
           mv assets/city/city_map_png.glb assets/city/city_map.glb
           cp assets/city/city_map.glb city_map.glb
-          godot --headless --path . --import
+          timeout 300s godot --headless --editor --import --path . --quit
       - name: Audit actual Godot-imported building bounds and transforms
         run: godot --headless --path . --script res://tools/city_runtime_audit.gd
       - name: Clip all city mesh triangles against the runtime platform plane
@@ -53,7 +53,7 @@ jobs:
           TAG="city-map-cleaned"
           API="https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-"
           EXPECTED_SHA="$(sha256sum city_map_cleaned.scn | awk '{print $1}')"
-          EXPECTED_SIZE="$(stat -c '%s' city_map_clean.glb)"
+          EXPECTED_SIZE="$(stat -c '%s' city_map_cleaned.scn)"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "Cleaned City Map" --notes "Godot 4.8 mesh clipping against the existing runtime platform plane. Original source GLB remains unchanged." --prerelease --target "$GITHUB_SHA"
           fi
@@ -78,6 +78,6 @@ jobs:
           name: city-geometry-audit
           path: |
             city-runtime-audit.json
-            city_map_clean.glb
+            city_map_cleaned.scn
           if-no-files-found: warn
           retention-days: 30
