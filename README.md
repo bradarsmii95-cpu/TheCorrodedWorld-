@@ -48,3 +48,7 @@ The interim city asset is generated and clipped by Godot 4.8/GDScript against th
 - Validation: 319,635 output triangles, 98 material slots, 92 texture references, and zero exported vertices below the cut plane.
 - Original source scale, ground anchor, and horizontal city center are retained by the runtime alignment code. Runtime bounds are measured from transformed mesh vertices, not overestimated rotated AABBs, so the platform cut is checked against actual geometry.
 - This is an interim phone-test build. The separate audit for anomalous spikes and individual building lean is still pending.
+
+## Обзор карты
+
+Во время игры кнопка «ОБЗОР КАРТЫ» переключает камеру в вид сверху. Масштабирование выполняется сведением и разведением двух пальцев, перемещение карты — сдвигом обоих пальцев.
