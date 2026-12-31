@@ -159,8 +159,8 @@ func _run() -> void:
 			mi.mesh = rebuilt
 			if mesh_changed:
 				changed_meshes += 1
-	if mi.material_override != null:
-		mi.material_override = _localize_material(mi.material_override)
+			if mi.material_override != null:
+				mi.material_override = _localize_material(mi.material_override)
 	print("CLEAN: input_triangles=", total_input_triangles,
 		" output_triangles=", total_output_triangles,
 		" removed_triangles=", total_removed_triangles,
