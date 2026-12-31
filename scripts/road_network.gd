@@ -75,7 +75,13 @@ static func _add_clipped_road(parent: Node3D, rect: Rect2, a: Vector2, b: Vector
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, 0.045, length + 0.8)
 	mesh_instance.mesh = mesh
-	mesh_instance.position = Vector3((start.x + finish.x) * 0.5, ROAD_Y, (start.y + finish.y) * 0.5)
+	# Road coordinates are clipped in global map space, but this mesh is a child
+	# of the region node. Convert the midpoint back to region-local coordinates.
+	mesh_instance.position = Vector3(
+		(start.x + finish.x) * 0.5 - parent.position.x,
+		ROAD_Y,
+		(start.y + finish.y) * 0.5 - parent.position.z
+	)
 	mesh_instance.rotation.y = -atan2(delta.x, delta.y)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
