@@ -11,6 +11,7 @@ var total_output_triangles := 0
 var total_removed_triangles := 0
 var changed_meshes := 0
 var preserved_material_slots := 0
+var retained_texture_slots := 0
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -137,16 +138,21 @@ func _run() -> void:
 				if material != null:
 					rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, material)
 					preserved_material_slots += 1
+					retained_texture_slots += _material_texture_count(material)
 				total_output_triangles += out_triangles
 			else:
 				mesh_changed = true
 			if out_triangles != tri_count:
 				mesh_changed = true
-		if mesh_changed:
+		if rebuilt.get_surface_count() == 0:
+			var parent := mi.get_parent()
+			if parent != null:
+				parent.remove_child(mi)
+			mi.free()
+		else:
 			mi.mesh = rebuilt
-			changed_meshes += 1
-		elif rebuilt.get_surface_count() > 0:
-			mi.mesh = rebuilt
+			if mesh_changed:
+				changed_meshes += 1
 	print("CLEAN: input_triangles=", total_input_triangles,
 		" output_triangles=", total_output_triangles,
 		" removed_triangles=", total_removed_triangles,
@@ -189,6 +195,7 @@ func _run() -> void:
 	var verified_triangles := 0
 	var verified_meshes := 0
 	var verified_material_slots := 0
+	var verified_texture_slots := 0
 	var verify_stack: Array[Node] = [verify_root]
 	while not verify_stack.is_empty():
 		var verify_node: Node = verify_stack.pop_back()
@@ -208,22 +215,27 @@ func _run() -> void:
 			verified_triangles += int((verify_indices.size() if not verify_indices.is_empty() else verify_vertices.size()) / 3)
 			if verify_mesh_node.mesh.surface_get_material(surface) != null:
 				verified_material_slots += 1
+				verified_texture_slots += _material_texture_count(verify_mesh_node.mesh.surface_get_material(surface))
 			for vertex in verify_vertices:
 				verified_min_y = minf(verified_min_y, (verify_rel * vertex).y)
 		if verified_min_y < clip_y - 0.0001:
 			push_error("CLEAN: validation found geometry below platform plane; min Y=" + str(verified_min_y))
 			quit(11)
 			return
-	if verified_meshes != mesh_nodes.size():
-		push_error("CLEAN: mesh instance count changed during GLB export; before=" + str(mesh_nodes.size()) + " after=" + str(verified_meshes))
+	if verified_meshes == 0:
+		push_error("CLEAN: exported GLB contains no visible mesh instances")
 		quit(12)
 		return
 	if verified_material_slots < preserved_material_slots:
 		push_error("CLEAN: material slots were lost during GLB export")
 		quit(13)
 		return
+	if verified_texture_slots < retained_texture_slots:
+		push_error("CLEAN: texture slots were lost during GLB export; retained=" + str(retained_texture_slots) + " exported=" + str(verified_texture_slots))
+		quit(14)
+		return
 	print("CLEAN VALIDATION: meshes=", verified_meshes, " triangles=", verified_triangles,
-		" materials=", verified_material_slots, " min_root_y=", verified_min_y,
+		" materials=", verified_material_slots, " texture_slots=", verified_texture_slots, " min_root_y=", verified_min_y,
 		" clip_plane_y=", clip_y, " below_plane_vertices=0")
 	verify_root.queue_free()
 	root.queue_free()
@@ -331,3 +343,13 @@ func _append_vertex_ref(destination: Array, source: Array, ref: Dictionary) -> v
 					var stride := int(src.size() / max(1, source[Mesh.ARRAY_VERTEX].size()))
 					for j in range(stride):
 						dst.append(src[ia*stride+j] if t < 0.5 else src[ib*stride+j])
+
+func _material_texture_count(material: Material) -> int:
+	if material == null:
+		return 0
+	var count := 0
+	for property in material.get_property_list():
+		var property_name := str(property.get("name", ""))
+		if property_name.ends_with("_texture") and material.get(property_name) is Texture2D:
+			count += 1
+	return count
