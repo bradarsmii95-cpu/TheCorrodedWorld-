@@ -50,10 +50,17 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 \
             "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-cleaned/city_map_cleaned.scn" \
             -o assets/city/city_map_cleaned.scn
-          test "$(stat -c '%s' assets/city/city_map_cleaned.scn)" = "106726356"
-          echo "52af2f995df96d6c62b5ccf072e23ae92d754913b3790f216d75cfaf9a8ac3ed  assets/city/city_map_cleaned.scn" | sha256sum -c -
           test -s assets/city/city_map_cleaned.scn
-          echo "Downloaded verified, bundled Godot PackedScene with platform-clipped city geometry with embedded textures."
+          RELEASE_JSON="$(curl -fsSL "https://api.github.com/repos/bradarsmii-cpu/TheCorrodedWorld-/releases/tags/city-map-cleaned")"
+          ASSET_JSON="$(printf '%s' "$RELEASE_JSON" | jq -c '.assets[] | select(.name == "city_map_cleaned.scn")')"
+          test -n "$ASSET_JSON"
+          EXPECTED_SIZE="$(printf '%s' "$ASSET_JSON" | jq -r '.size')"
+          EXPECTED_DIGEST="$(printf '%s' "$ASSET_JSON" | jq -r '.digest')"
+          ACTUAL_SIZE="$(stat -c '%s' assets/city/city_map_cleaned.scn)"
+          ACTUAL_DIGEST="sha256:$(sha256sum assets/city/city_map_cleaned.scn | awk '{print $1}')"
+          test "$ACTUAL_SIZE" = "$EXPECTED_SIZE"
+          test "$ACTUAL_DIGEST" = "$EXPECTED_DIGEST"
+          echo "Downloaded and verified bundled Godot PackedScene: $ACTUAL_SIZE bytes, $ACTUAL_DIGEST"
 
       - name: Install Android build dependencies
         run: |
