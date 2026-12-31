@@ -42,10 +42,49 @@ jobs:
               yield i
               for c in children[i]:
                   yield from descendants(c)
+          def ident():
+              return [[1.0 if r==c else 0.0 for c in range(4)] for r in range(4)]
+          def mul(a,b):
+              return [[sum(a[r][k]*b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+          def local(n):
+              if 'matrix' in n:
+                  v=n['matrix']; return [[v[c*4+r] for c in range(4)] for r in range(4)]
+              t=n.get('translation',[0,0,0]); s=n.get('scale',[1,1,1]); x,y,z,w=n.get('rotation',[0,0,0,1])
+              R=[[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
+                 [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
+                 [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]]
+              m=ident()
+              for r in range(3):
+                  for c in range(3): m[r][c]=R[r][c]*s[c]
+              for r in range(3): m[r][3]=t[r]
+              return m
+          worlds={}
+          def world(i):
+              if i in worlds: return worlds[i]
+              p=parents.get(i)
+              worlds[i]=mul(world(p),local(nodes[i])) if p is not None else local(nodes[i])
+              return worlds[i]
+          def xform(m,p):
+              q=[p[0],p[1],p[2],1.0]
+              return [sum(m[r][c]*q[c] for c in range(4)) for r in range(3)]
+          def transformed_bounds(node_index):
+              n=nodes[node_index]; mesh=meshes[n['mesh']]; m=world(node_index)
+              points=[]
+              for prim in mesh.get('primitives',[]):
+                  ai=prim.get('attributes',{}).get('POSITION')
+                  if ai is None: continue
+                  a=accessors[ai]; lo=a.get('min'); hi=a.get('max')
+                  if lo is None or hi is None: continue
+                  for x in (lo[0],hi[0]):
+                      for y in (lo[1],hi[1]):
+                          for z in (lo[2],hi[2]): points.append(xform(m,[x,y,z]))
+              if not points: return None
+              return ([min(p[k] for p in points) for k in range(3)],
+                      [max(p[k] for p in points) for k in range(3)])
           print('GLB scene stats: nodes=%d meshes=%d accessors=%d scenes=%d'%(len(nodes),len(meshes),len(accessors),len(doc.get('scenes',[]))))
           print('ROOT NODES:')
           roots=[i for i in range(len(nodes)) if i not in parents]
-          for i in roots: print(' ',i,path(i),'children=',len(children[i]))
+          for i in roots: print(' ',i,path(i),'children=',len(children[i]),'translation=',nodes[i].get('translation'),'rotation=',nodes[i].get('rotation'),'scale=',nodes[i].get('scale'),'matrix=',nodes[i].get('matrix'))
           groups=[i for i,n in enumerate(nodes) if n.get('name','').startswith('BuildingMesh')]
           print('BUILDING GROUPS:',len(groups))
           for i in groups:
@@ -60,6 +99,21 @@ jobs:
                       if ai is not None:
                           a=accessors[ai]
                           print('    PRIM',p,'POSITION accessor=',ai,'count=',a.get('count'),'min=',a.get('min'),'max=',a.get('max'))
+          measured=[]
+          for g in groups:
+              boxes=[transformed_bounds(j) for j in descendants(g) if 'mesh' in nodes[j]]
+              boxes=[b for b in boxes if b]
+              if boxes:
+                  lo=[min(b[0][k] for b in boxes) for k in range(3)]
+                  hi=[max(b[1][k] for b in boxes) for k in range(3)]
+                  measured.append((hi[1]-lo[1],g,lo,hi))
+          print('WORLD-TRANSFORMED BUILDING BOUNDS: count=',len(measured))
+          for h,g,lo,hi in sorted(measured,reverse=True)[:12]:
+              print('  height=',h,'group=',path(g),'min=',lo,'max=',hi)
+          if measured:
+              print('  aggregate tallest height=',max(v[0] for v in measured),
+                    'lowest ground Y=',min(v[2][1] for v in measured),
+                    'highest roof Y=',max(v[3][1] for v in measured))
           print('UNMATCHED MESH NODES:')
           for i,n in enumerate(nodes):
               if 'mesh' in n and not any(i in set(descendants(g)) for g in groups):
