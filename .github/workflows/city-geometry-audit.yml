@@ -21,11 +21,15 @@ jobs:
       - name: Download and verify original city GLB
         run: |
           set -eu
-          curl -fL --retry 3 --retry-delay 2 \
-            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
+          curl -fL --retry 3 --retry-delay 2 -H "Accept: application/octet-stream" \
+            "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/assets/972396211" \
             -o city_map.glb
-          test "$(stat -c '%s' city_map.glb)" = "36496268"
-          echo "da695772f33471aeaa9a7111f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  city_map.glb" | sha256sum -c -
+          ACTUAL_SIZE="$(stat -c '%s' city_map.glb)"
+          ACTUAL_SHA="$(sha256sum city_map.glb | awk '{print $1}')"
+          echo "Downloaded source size: $ACTUAL_SIZE"
+          echo "Downloaded source SHA-256: $ACTUAL_SHA"
+          test "$ACTUAL_SIZE" = "36496268"
+          test "$ACTUAL_SHA" = "da695772f33471aeaa9a7111f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b"
       - name: Install geometry analysis dependencies
         run: |
           python -m pip install --disable-pip-version-check numpy trimesh
