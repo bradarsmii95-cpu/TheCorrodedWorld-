@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/city-geometry-audit.yml"
       - "tools/city_runtime_audit.gd"
+      - "tools/city_geometry_clean.gd"
   workflow_dispatch:
 
 permissions:
@@ -41,6 +42,8 @@ jobs:
           godot --headless --editor --path . --quit
       - name: Audit actual Godot-imported building bounds and transforms
         run: godot --headless --path . --script res://tools/city_runtime_audit.gd
+      - name: Clip all city mesh triangles against the runtime platform plane
+        run: godot --headless --path . --script res://tools/city_geometry_clean.gd
       - name: Print report summary for diagnostics
         if: always()
         run: |
@@ -52,5 +55,6 @@ jobs:
           name: city-geometry-audit
           path: |
             city-runtime-audit.json
+            city_map_clean.glb
           if-no-files-found: warn
           retention-days: 30
