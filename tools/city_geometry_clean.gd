@@ -358,13 +358,18 @@ func _material_texture_count(material: Material) -> int:
 
 func _localize_material(source_material: Material) -> Material:
 	var local_material := source_material.duplicate(false) as Material
+	if local_material == null:
+		return source_material
+	local_material.resource_path = ""
+	local_material.resource_name = source_material.resource_name
 	for property in local_material.get_property_list():
 		var property_name := str(property.get("name", ""))
 		if not property_name.ends_with("_texture"):
 			continue
-		var source_texture := local_material.get(property_name) as Texture2D
-		if source_texture == null:
+		var texture_value: Variant = local_material.get(property_name)
+		if not texture_value is Texture2D:
 			continue
+		var source_texture: Texture2D = texture_value
 		var texture_id := source_texture.get_instance_id()
 		if texture_cache.has(texture_id):
 			local_material.set(property_name, texture_cache[texture_id])
@@ -374,6 +379,7 @@ func _localize_material(source_material: Material) -> Material:
 			continue
 		var local_texture := ImageTexture.create_from_image(image)
 		local_texture.resource_name = source_texture.resource_name
+		local_texture.resource_path = ""
 		texture_cache[texture_id] = local_texture
 		local_material.set(property_name, local_texture)
 	return local_material
