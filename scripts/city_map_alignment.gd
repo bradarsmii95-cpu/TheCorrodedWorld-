@@ -1,6 +1,7 @@
 extends Node3D
 
 const WorldLayout = preload("res://scripts/world_layout.gd")
+const FORCED_CITY_DROP_METERS := 170.0
 ## Fits the imported city to the real world scale and seats it on the permanent region platform.
 
 @export var map_path: NodePath = NodePath("../CityMap")
@@ -51,6 +52,9 @@ func _align_city_map() -> void:
 		WorldLayout.PLATFORM_TOP_Y - building_ground_y * scale_factor,
 		target.z - local_center.z * scale_factor
 	)
+	# Temporary user-requested correction: lower the entire visible city and its
+	# generated collision geometry by exactly 170 world metres.
+	city_map.position.y -= FORCED_CITY_DROP_METERS
 	await get_tree().process_frame
 
 	var final_bounds := AABB(
@@ -62,11 +66,12 @@ func _align_city_map() -> void:
 		local_bounds.size * scale_factor
 	)
 	var final_building_ground_y := city_map.position.y + building_ground_y * scale_factor
-	var ground_error := absf(final_building_ground_y - WorldLayout.PLATFORM_TOP_Y)
+	var expected_building_ground_y := WorldLayout.PLATFORM_TOP_Y - FORCED_CITY_DROP_METERS
+	var ground_error := absf(final_building_ground_y - expected_building_ground_y)
 	if not final_bounds.has_volume() or ground_error > 0.05:
 		push_error(
-			"CityMapAlignment: building ground alignment failed; calculated ground Y=%f, platform top Y=%f"
-			% [final_building_ground_y, WorldLayout.PLATFORM_TOP_Y]
+			"CityMapAlignment: building ground alignment failed; calculated ground Y=%f, expected forced-drop Y=%f"
+			% [final_building_ground_y, expected_building_ground_y]
 		)
 		return
 
@@ -81,6 +86,7 @@ func _align_city_map() -> void:
 		", building ground Y=", final_building_ground_y,
 		", city bounds=", final_bounds.size,
 		", platform top Y=", WorldLayout.PLATFORM_TOP_Y,
+		", forced city drop=", FORCED_CITY_DROP_METERS, "m",
 		", root axis correction Z=0deg (Godot GLTF basis)",
 		", city lowest geometry Y=", final_bounds.position.y,
 		", region center=", target
