@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
 
-# 0.1.26: city geometry sliver cleanup build.
+# 0.1.27: original city GLB restored; no destructive mesh cleanup.
 # Release asset metadata lookup uses the canonical repository owner.
 # Authenticated release metadata request; no external CLI dependency.
 
