@@ -51,9 +51,9 @@ func _align_city_map() -> void:
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := Vector3(SOURCE_CITY_CENTER_X, 0.0, SOURCE_CITY_CENTER_Z)
 	city_map.scale = Vector3.ONE * scale_factor
-	# The imported GLB contains geometry below street/building level. Its global
-	# AABB minimum is not the playable ground plane. Anchor the lowest BuildingMesh
-	# bases to the region platform instead of placing underground geometry at Y=0.
+	# Preserve the original source-ground anchor at Y=-180m. The cleaned GLB has
+	# already been clipped against the matching source-space plane, so its lowest
+	# remaining geometry lands exactly on the playable platform at Y=0.
 	city_map.position = Vector3(
 		target.x - local_center.x * scale_factor,
 		WorldLayout.PLATFORM_TOP_Y - building_ground_y * scale_factor,
