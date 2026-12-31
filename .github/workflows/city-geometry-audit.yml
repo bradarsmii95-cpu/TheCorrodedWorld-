@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   audit-city:
@@ -44,6 +44,28 @@ jobs:
         run: godot --headless --path . --script res://tools/city_runtime_audit.gd
       - name: Clip all city mesh triangles against the runtime platform plane
         run: godot --headless --path . --script res://tools/city_geometry_clean.gd
+      - name: Publish verified cleaned city map as a separate release asset
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="city-map-cleaned"
+          API="https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-"
+          EXPECTED_SHA="$(sha256sum city_map_clean.glb | awk '{print $1}')"
+          EXPECTED_SIZE="$(stat -c '%s' city_map_clean.glb)"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Cleaned City Map" --notes "Godot 4.8 mesh clipping against the existing runtime platform plane. Original source GLB remains unchanged." --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload "$TAG" city_map_clean.glb --clobber
+          RELEASE_JSON="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/tags/$TAG")"
+          ASSET_JSON="$(printf '%s' "$RELEASE_JSON" | jq -c '.assets[] | select(.name == "city_map_clean.glb")')"
+          test -n "$ASSET_JSON"
+          ACTUAL_SIZE="$(printf '%s' "$ASSET_JSON" | jq -r '.size')"
+          ACTUAL_DIGEST="$(printf '%s' "$ASSET_JSON" | jq -r '.digest')"
+          test "$ACTUAL_SIZE" = "$EXPECTED_SIZE"
+          test "$ACTUAL_DIGEST" = "sha256:$EXPECTED_SHA"
+          echo "Verified cleaned city asset: $EXPECTED_SIZE bytes, SHA-256 $EXPECTED_SHA"
       - name: Print report summary for diagnostics
         if: always()
         run: |
