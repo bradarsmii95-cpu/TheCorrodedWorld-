@@ -17,31 +17,39 @@ func _align_city_map() -> void:
 		push_error("CityMapAlignment: imported city map node is missing.")
 		return
 
-	# Do not use global_transform here. During imported-scene initialization,
-	# Godot may still expose stale world transforms after changing the GLB root.
-	# Compose the actual local hierarchy from each mesh back to CityMap instead.
 	var local_bounds := _collect_root_local_bounds(city_map)
-	var tallest_building_height := _find_tallest_building_height(city_map)
+	var building_bounds := _collect_building_bounds(city_map)
 	if not local_bounds.has_volume() or local_bounds.size.y <= 0.001:
 		push_error("CityMapAlignment: no valid visible mesh bounds found in imported city map.")
 		return
-	if tallest_building_height <= 0.001:
-		push_error("CityMapAlignment: could not identify a BuildingMesh height.")
+	if building_bounds.is_empty():
+		push_error("CityMapAlignment: no BuildingMesh groups with mesh geometry were found.")
+		return
+
+	var tallest_building_height := 0.0
+	var building_ground_y := INF
+	for value in building_bounds.values():
+		var bounds: AABB = value
+		tallest_building_height = maxf(tallest_building_height, bounds.size.y)
+		building_ground_y = minf(building_ground_y, bounds.position.y)
+	if tallest_building_height <= 0.001 or not is_finite(building_ground_y):
+		push_error("CityMapAlignment: invalid building geometry bounds.")
 		return
 
 	var scale_factor := target_tallest_building_height / tallest_building_height
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := local_bounds.get_center()
 	city_map.scale = Vector3.ONE * scale_factor
+	# The imported GLB contains geometry below street/building level. Its global
+	# AABB minimum is not the playable ground plane. Anchor the lowest BuildingMesh
+	# bases to the region platform instead of placing underground geometry at Y=0.
 	city_map.position = Vector3(
 		target.x - local_center.x * scale_factor,
-		WorldLayout.PLATFORM_TOP_Y - local_bounds.position.y * scale_factor,
+		WorldLayout.PLATFORM_TOP_Y - building_ground_y * scale_factor,
 		target.z - local_center.z * scale_factor
 	)
 	await get_tree().process_frame
 
-	# Root-local bounds are transformed exactly once by the uniform root scale
-	# and translation. No nested world AABBs are fed back into this calculation.
 	var final_bounds := AABB(
 		Vector3(
 			city_map.position.x + local_bounds.position.x * scale_factor,
@@ -50,24 +58,27 @@ func _align_city_map() -> void:
 		),
 		local_bounds.size * scale_factor
 	)
-	var bottom_error := absf(final_bounds.position.y - WorldLayout.PLATFORM_TOP_Y)
-	if not final_bounds.has_volume() or bottom_error > 0.05:
+	var final_building_ground_y := city_map.position.y + building_ground_y * scale_factor
+	var ground_error := absf(final_building_ground_y - WorldLayout.PLATFORM_TOP_Y)
+	if not final_bounds.has_volume() or ground_error > 0.05:
 		push_error(
-			"CityMapAlignment: platform alignment failed; calculated bottom Y=%f, platform top Y=%f"
-			% [final_bounds.position.y, WorldLayout.PLATFORM_TOP_Y]
+			"CityMapAlignment: building ground alignment failed; calculated ground Y=%f, platform top Y=%f"
+			% [final_building_ground_y, WorldLayout.PLATFORM_TOP_Y]
 		)
 		return
 
-	var building_count := _count_building_groups(city_map)
+	var building_count := building_bounds.size()
 	_add_building_collisions(city_map)
 	print(
 		"CityMapAlignment: seated buildings=", building_count,
 		", tallest building=", tallest_building_height,
 		" source units -> ", target_tallest_building_height, "m",
 		", scale factor=", scale_factor,
+		", building ground local Y=", building_ground_y,
+		", building ground Y=", final_building_ground_y,
 		", city bounds=", final_bounds.size,
 		", platform top Y=", WorldLayout.PLATFORM_TOP_Y,
-		", city bottom Y=", final_bounds.position.y,
+		", city lowest geometry Y=", final_bounds.position.y,
 		", region center=", target
 	)
 
@@ -102,7 +113,7 @@ func _collect_root_local_bounds(root: Node3D) -> AABB:
 			found = true
 	return combined if found else AABB()
 
-func _find_tallest_building_height(root: Node3D) -> float:
+func _collect_building_bounds(root: Node3D) -> Dictionary:
 	var building_bounds: Dictionary = {}
 	var nodes: Array[Node] = [root]
 	while not nodes.is_empty():
@@ -114,18 +125,18 @@ func _find_tallest_building_height(root: Node3D) -> float:
 		var mesh_node := node as MeshInstance3D
 		if mesh_node.mesh == null:
 			continue
-		var building := mesh_node.get_parent()
-		if building == null or not building.name.begins_with("BuildingMesh"):
+		# Meshes may be nested several nodes below their BuildingMesh group.
+		var building: Node = mesh_node
+		while building != null and building != root and not building.name.begins_with("BuildingMesh"):
+			building = building.get_parent()
+		if building == null or building == root:
 			continue
 		var bounds: AABB = mesh_node.mesh.get_aabb() * _transform_to_root_local(mesh_node, root)
 		if building_bounds.has(building):
 			building_bounds[building] = (building_bounds[building] as AABB).merge(bounds)
 		else:
 			building_bounds[building] = bounds
-	var tallest := 0.0
-	for value in building_bounds.values():
-		tallest = maxf(tallest, (value as AABB).size.y)
-	return tallest
+	return building_bounds
 
 func _count_building_groups(root: Node3D) -> int:
 	var groups := {}
