@@ -1,0 +1,107 @@
+name: Inspect City Inbox GLB
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "incoming-assets/*.glb"
+      - ".github/workflows/city-inbox-inspect.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and prepare uploaded GLB
+        run: |
+          set -eu
+          FILE="$(find incoming-assets -maxdepth 1 -type f -name '*.glb' | sort | tail -n 1)"
+          test -n "$FILE"
+          mkdir -p assets/city build
+          cp "$FILE" assets/city/city_map.glb
+          test "$(head -c 4 assets/city/city_map.glb)" = "glTF"
+          echo "Selected source: $FILE"
+          echo "Source size: $(stat -c '%s' assets/city/city_map.glb) bytes"
+          echo "Source SHA-256: $(sha256sum assets/city/city_map.glb | awk '{print $1}')"
+          npx --yes @gltf-transform/cli@4.5.1 inspect assets/city/city_map.glb > build/gltf-inspect.txt
+          cat build/gltf-inspect.txt
+      - name: Import GLB with Godot 4.8
+        run: |
+          set -eu
+          godot --headless --editor --path . --quit
+          cat > tools/city_inbox_bounds.gd <<'GDSCRIPT'
+          extends SceneTree
+          func _initialize() -> void:
+              call_deferred("_run")
+          func _relative(node: Node3D, root: Node3D) -> Transform3D:
+              var t := Transform3D.IDENTITY
+              var current: Node = node
+              while current != null and current != root:
+                  if current is Node3D:
+                      t = (current as Node3D).transform * t
+                  current = current.get_parent()
+              return t
+          func _run() -> void:
+              var packed := load("res://assets/city/city_map.glb") as PackedScene
+              if packed == null:
+                  push_error("GLB did not import as PackedScene")
+                  quit(2)
+                  return
+              var root := packed.instantiate() as Node3D
+              if root == null:
+                  push_error("GLB root is not Node3D")
+                  quit(3)
+                  return
+              get_root().add_child(root)
+              var bounds := AABB()
+              var found := false
+              var mesh_count := 0
+              var vertex_count := 0
+              var stack: Array[Node] = [root]
+              var rows: Array[String] = []
+              while not stack.is_empty():
+                  var node: Node = stack.pop_back()
+                  for child in node.get_children():
+                      stack.append(child)
+                  if node is not MeshInstance3D:
+                      continue
+                  var mi := node as MeshInstance3D
+                  if mi.mesh == null:
+                      continue
+                  var b: AABB = mi.mesh.get_aabb() * _relative(mi, root)
+                  bounds = b if not found else bounds.merge(b)
+                  found = true
+                  mesh_count += 1
+                  for s in range(mi.mesh.get_surface_count()):
+                      var a := mi.mesh.surface_get_arrays(s)
+                      vertex_count += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+                  rows.append("%s | min=%s | max=%s | size=%s" % [str(mi.get_path()), str(b.position), str(b.end), str(b.size)])
+              if not found:
+                  push_error("No MeshInstance3D geometry found")
+                  quit(4)
+                  return
+              rows.sort()
+              var report := "mesh_count=%d\nvertex_count=%d\nroot_bounds_min=%s\nroot_bounds_max=%s\nroot_bounds_size=%s\nmesh_bounds:\n%s\n" % [mesh_count, vertex_count, bounds.position, bounds.end, bounds.size, "\n".join(rows)]
+              var f := FileAccess.open("res://build/city-inbox-bounds.txt", FileAccess.WRITE)
+              f.store_string(report)
+              f.close()
+              print("CITY INBOX BOUNDS: ", report)
+              quit(0)
+          GDSCRIPT
+          godot --headless --path . --script res://tools/city_inbox_bounds.gd
+      - name: Upload inspection report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: city-inbox-inspection
+          path: |
+            build/gltf-inspect.txt
+            build/city-inbox-bounds.txt
+          if-no-files-found: warn
+          retention-days: 14
