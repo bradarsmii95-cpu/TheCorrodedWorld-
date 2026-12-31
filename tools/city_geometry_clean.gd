@@ -343,6 +343,7 @@ func _append_vertex_ref(destination: Array, source: Array, ref: Dictionary) -> v
 					var stride := int(src.size() / max(1, source[Mesh.ARRAY_VERTEX].size()))
 					for j in range(stride):
 						dst.append(src[ia*stride+j] if t < 0.5 else src[ib*stride+j])
+		destination[channel] = dst
 
 func _material_texture_count(material: Material) -> int:
 	if material == null:
