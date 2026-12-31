@@ -17,6 +17,7 @@ func _run() -> void:
 	if packed == null: push_error("Could not load imported city PackedScene"); quit(2); return
 	var root := packed.instantiate() as Node3D
 	if root == null: push_error("City root is not Node3D"); quit(2); return
+	get_root().add_child(root)
 	var groups: Dictionary = {}
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
@@ -33,7 +34,7 @@ func _run() -> void:
 		if groups.has(key):
 			var e: Dictionary = groups[key]; e["bounds"] = (e["bounds"] as AABB).merge(b)
 			e["meshes"] += 1; e["triangles"] += _triangle_count(mi.mesh); groups[key] = e
-		else: groups[key] = {"bounds":b,"meshes":1,"triangles":_triangle_count(mi.mesh)}
+		else: groups[key] = {"bounds":b,"meshes":1,"triangles":_triangle_count(mi.mesh),"node_ref":group}
 	if groups.is_empty(): push_error("No BuildingMesh groups in Godot imported scene"); quit(3); return
 	var tallest := 0.0; var ground := INF; var tallest_name := ""
 	for key in groups:
@@ -45,8 +46,8 @@ func _run() -> void:
 	for key in groups:
 		var e: Dictionary=groups[key]; var b: AABB=e["bounds"]
 		var y0=(b.position.y-ground)*scale-FORCED_DROP; var y1=(b.end.y-ground)*scale-FORCED_DROP
-		var n=root.get_node_or_null(NodePath(key)); var up:=Vector3.UP
-		if n is Node3D: up=(_relative_to_root(n,root).basis*Vector3.UP).normalized()
+		var n:Node= e["node_ref"]; var up:=Vector3.UP
+		if n is Node3D: up=(_relative_to_root(n as Node3D,root).basis*Vector3.UP).normalized()
 		var angle=rad_to_deg(acos(clampf(absf(up.dot(Vector3.UP)),-1.0,1.0)))
 		if y0 < -0.0001: below+=1
 		if angle>5.0: tilted+=1
@@ -59,7 +60,7 @@ func _run() -> void:
 	f.store_string(JSON.stringify(report,"\t")); f.close()
 	print("CITY RUNTIME AUDIT: ",JSON.stringify(report["summary"]))
 	print("CITY RUNTIME AUDIT REPORT: ",ProjectSettings.globalize_path(OUTPUT))
-	root.free(); quit(0)
+	root.queue_free(); quit(0)
 func _triangle_count(mesh:Mesh)->int:
 	var count:=0
 	for s in range(mesh.get_surface_count()):
