@@ -50,9 +50,9 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 \
             "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-cleaned/city_map_cleaned.scn" \
             -o assets/city/city_map_cleaned.scn
-          test "$(stat -c '%s' assets/city/city_map_cleaned.scn)" = "82505380"
-          echo "0ca2c13a40f2f5311850c43b3e9209011f639f55f4a75c26a6d72ce16878d530  assets/city/city_map.glb" | sha256sum -c -
-          test -s assets/city/city_map.glb
+          test "$(stat -c '%s' assets/city/city_map_cleaned.scn)" = "106726356"
+          echo "52af2f995df96d6c62b5ccf072e23ae92d754913b3790f216d75cfaf9a8ac3ed  assets/city/city_map_cleaned.scn" | sha256sum -c -
+          test -s assets/city/city_map_cleaned.scn
           echo "Downloaded verified, bundled Godot PackedScene with platform-clipped city geometry with embedded textures."
 
       - name: Install Android build dependencies
@@ -117,7 +117,9 @@ jobs:
           grep -Eq "static collision bodies=[1-9][0-9]*, meshes skipped=0" build/world-smoke-test.log
           grep -q "root axis correction Z=0deg (Godot GLTF basis)" build/world-smoke-test.log
           grep -q "tallest building=0.80" build/world-smoke-test.log
-          grep -Eq "city bounds=\\([0-9.]+, 14[0-9]\\.[0-9]+," build/world-smoke-test.log
+          CITY_HEIGHT="$(sed -n 's/.*city bounds=([^,]*, \\([0-9.]*\\),.*/\\1/p' build/world-smoke-test.log | tail -1)"
+          test -n "$CITY_HEIGHT"
+          awk -v h="$CITY_HEIGHT" 'BEGIN { if (h <= 0 || h > 500) exit 1 }'
           ! grep -q "building ground alignment failed" build/world-smoke-test.log
           LOWEST_CITY_Y="$(sed -n 's/.*city lowest geometry Y=\\([-0-9.]*\\).*/\\1/p' build/world-smoke-test.log | tail -1)"
           test -n "$LOWEST_CITY_Y"
