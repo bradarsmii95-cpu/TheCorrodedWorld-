@@ -132,7 +132,11 @@ func _run() -> void:
 				if clipped.size() != 3:
 					total_removed_triangles += 0
 			if out_triangles > 0:
-				out_arrays[Mesh.ARRAY_INDEX] = PackedInt32Array()
+				var generated_vertices: PackedVector3Array = out_arrays[Mesh.ARRAY_VERTEX]
+				var generated_indices := PackedInt32Array()
+				for vertex_index in range(generated_vertices.size()):
+					generated_indices.append(vertex_index)
+				out_arrays[Mesh.ARRAY_INDEX] = generated_indices
 				rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
 				var material := source.surface_get_material(surface)
 				if material != null:
