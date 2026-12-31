@@ -7,6 +7,10 @@ concurrency:
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "tools/city_geometry_audit.py"
+      - ".github/workflows/city-geometry-audit.yml"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
 permissions:
