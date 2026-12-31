@@ -38,3 +38,13 @@ Every push to `main` starts the Android build workflow. The release page publish
 ## City geometry audit
 
 The original city GLB is preserved unchanged. Geometry inventory and alignment diagnostics run separately; Android releases are published only for commits marked `[release]` or an explicitly approved manual workflow dispatch.
+
+## Interim city cleanup 0.1.25
+
+The interim city asset is generated and clipped by Godot 4.8/GDScript against the exact runtime platform plane. The original source GLB remains unchanged.
+
+- 105 source building groups inspected; 98 mesh instances retain visible geometry above the platform.
+- 70,616 triangles were fully removed below the cut; clipped boundary triangles were rebuilt with interpolated vertex attributes.
+- Validation: 319,635 output triangles, 98 material slots, 92 texture references, and zero exported vertices below the cut plane.
+- Original source scale, ground anchor, and horizontal city center are retained by the runtime alignment code.
+- This is an interim phone-test build. The separate audit for anomalous spikes and individual building lean is still pending.
