@@ -114,7 +114,7 @@ jobs:
           import re
           log = open("build/world-smoke-test.log", encoding="utf-8").read()
           match = re.search(
-              r"tallest building=([0-9.]+) source units -> 326\\.0m.*?building ground Y=([-0-9.eE]+).*?city bounds=\\([^,]+, ([0-9.]+),",
+              r"tallest building=([0-9.]+) source units -> 326\.0m.*?building ground Y=([-0-9.eE]+).*?city bounds=\([^,]+, ([0-9.]+),"
               log,
           )
           assert match, "Corrected city alignment metrics are missing"
