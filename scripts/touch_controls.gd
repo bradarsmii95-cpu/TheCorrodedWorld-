@@ -7,7 +7,7 @@ extends Control
 
 signal look_delta(delta: Vector2)
 signal map_mode_toggled(enabled: bool)
-signal map_gesture(distance_delta: float, center_delta: Vector2)
+signal map_gesture(distance_delta: float, center_delta: Vector2, rotation_delta: float)
 signal game_started
 signal respawn_requested
 signal jump_requested
@@ -54,6 +54,8 @@ var _map_mode := false
 var _map_touch_positions: Dictionary = {}
 var _map_last_distance := 0.0
 var _map_last_center := Vector2.ZERO
+var _map_last_angle := 0.0
+var _map_single_last_position := Vector2.ZERO
 var _flight_down_button: Button
 var _flight_mode := false
 var _run_mode := false
@@ -760,22 +762,33 @@ func _handle_map_gesture(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_map_touch_positions[event.index] = event.position
+			_map_last_distance = 0.0
+			_map_single_last_position = event.position
 		else:
 			_map_touch_positions.erase(event.index)
 			_map_last_distance = 0.0
-	elif event is InputEventScreenDrag and _map_touch_positions.has(event.index):
-		_map_touch_positions[event.index] = event.position
-	if _map_touch_positions.size() < 2:
+			_map_last_angle = 0.0
+		return
+	if not (event is InputEventScreenDrag) or not _map_touch_positions.has(event.index):
+		return
+	var previous_position: Vector2 = _map_touch_positions[event.index]
+	_map_touch_positions[event.index] = event.position
+	if _map_touch_positions.size() == 1:
+		map_gesture.emit(0.0, event.position - previous_position, 0.0)
 		return
 	var points: Array = _map_touch_positions.values()
 	var first: Vector2 = points[0]
 	var second: Vector2 = points[1]
 	var distance := first.distance_to(second)
 	var center := (first + second) * 0.5
+	var angle := (second - first).angle()
+	var rotation_delta := 0.0
 	if _map_last_distance > 0.0:
-		map_gesture.emit(distance - _map_last_distance, center - _map_last_center)
+		rotation_delta = wrapf(angle - _map_last_angle, -PI, PI)
+		map_gesture.emit(distance - _map_last_distance, center - _map_last_center, rotation_delta)
 	_map_last_distance = distance
 	_map_last_center = center
+	_map_last_angle = angle
 
 func _update_movement(position: Vector2, center: Vector2) -> void:
 	movement = ((position - center) / joystick_radius).limit_length(1.0)
