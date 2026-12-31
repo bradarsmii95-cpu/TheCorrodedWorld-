@@ -9,6 +9,8 @@ const SOURCE_BUILDING_GROUND_Y := -0.976330697536469
 const SOURCE_TALLEST_BUILDING_HEIGHT := 0.800060033798218
 const SOURCE_CITY_CENTER_X := 0.5016295
 const SOURCE_CITY_CENTER_Z := -0.499569
+
+var _mesh_bounds_cache: Dictionary = {}
 ## Fits the imported city to the real world scale and seats it on the permanent region platform.
 
 @export var map_path: NodePath = NodePath("../CityMap")
@@ -37,7 +39,7 @@ func _align_city_map() -> void:
 		push_error("CityMapAlignment: no BuildingMesh groups with mesh geometry were found.")
 		return
 
-	# The cleaned GLB has its lower triangles clipped at the platform plane.
+	# The cleaned PackedScene has its lower triangles clipped at the platform plane.
 	# Recomputing these anchors from the clipped mesh would incorrectly rescale
 	# the remaining visible city to 326m and move the cut underground.
 	# Use the immutable source-GLB anchors for both scale and city placement.
@@ -51,7 +53,7 @@ func _align_city_map() -> void:
 	var target := WorldLayout.region_origin(target_region)
 	var local_center := Vector3(SOURCE_CITY_CENTER_X, 0.0, SOURCE_CITY_CENTER_Z)
 	city_map.scale = Vector3.ONE * scale_factor
-	# Preserve the original source-ground anchor at Y=-180m. The cleaned GLB has
+	# Preserve the original source-ground anchor at Y=-180m. The cleaned PackedScene has
 	# already been clipped against the matching source-space plane, so its lowest
 	# remaining geometry lands exactly on the playable platform at Y=0.
 	city_map.position = Vector3(
@@ -116,6 +118,28 @@ func _city_axis_correction() -> Transform3D:
 	# Keep bounds in the same imported-root coordinate system as the visible meshes.
 	return Transform3D.IDENTITY
 
+func _mesh_root_local_bounds(mesh_node: MeshInstance3D, root: Node3D) -> AABB:
+	var instance_id := mesh_node.get_instance_id()
+	if _mesh_bounds_cache.has(instance_id):
+		return _mesh_bounds_cache[instance_id]
+	if mesh_node.mesh == null:
+		return AABB()
+	var relative := _city_axis_correction() * _transform_to_root_local(mesh_node, root)
+	var min_point := Vector3(INF, INF, INF)
+	var max_point := Vector3(-INF, -INF, -INF)
+	var found := false
+	for surface in range(mesh_node.mesh.get_surface_count()):
+		var arrays := mesh_node.mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for vertex in vertices:
+			var point := relative * vertex
+			min_point = min_point.min(point)
+			max_point = max_point.max(point)
+			found = true
+	var bounds := AABB(min_point, max_point - min_point) if found else AABB()
+	_mesh_bounds_cache[instance_id] = bounds
+	return bounds
+
 func _collect_root_local_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
 	var found := false
@@ -126,10 +150,9 @@ func _collect_root_local_bounds(root: Node3D) -> AABB:
 			nodes.append(child)
 		if node is MeshInstance3D:
 			var mesh_node := node as MeshInstance3D
-			if mesh_node.mesh == null:
+			var bounds := _mesh_root_local_bounds(mesh_node, root)
+			if not bounds.has_volume():
 				continue
-			var relative := _city_axis_correction() * _transform_to_root_local(mesh_node, root)
-			var bounds: AABB = mesh_node.mesh.get_aabb() * relative
 			combined = bounds if not found else combined.merge(bounds)
 			found = true
 	return combined if found else AABB()
@@ -152,8 +175,9 @@ func _collect_building_bounds(root: Node3D) -> Dictionary:
 			building = building.get_parent()
 		if building == null or building == root:
 			continue
-		var corrected_relative := _city_axis_correction() * _transform_to_root_local(mesh_node, root)
-		var bounds: AABB = mesh_node.mesh.get_aabb() * corrected_relative
+		var bounds := _mesh_root_local_bounds(mesh_node, root)
+		if not bounds.has_volume():
+			continue
 		if building_bounds.has(building):
 			building_bounds[building] = (building_bounds[building] as AABB).merge(bounds)
 		else:
