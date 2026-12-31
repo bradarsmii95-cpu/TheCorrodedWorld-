@@ -21,11 +21,12 @@ for node in scene.graph.nodes_geometry:
     edges=np.stack([np.linalg.norm(tri[:,1]-tri[:,0],axis=1),np.linalg.norm(tri[:,2]-tri[:,1],axis=1),np.linalg.norm(tri[:,0]-tri[:,2],axis=1)],axis=1)
     ratios=edges.max(axis=1)/np.maximum(edges.min(axis=1),1e-9); longest=edges.max(axis=1)
     area2=np.linalg.norm(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]),axis=1)
-    degenerate=int(np.count_nonzero((edges.min(axis=1)<1e-7)|(area2<1e-10)))
+    mesh_diag=max(float(np.linalg.norm(hi-lo)),1e-12)
+    degenerate=int(np.count_nonzero((edges.min(axis=1)<mesh_diag*1e-6)|(area2<mesh_diag*mesh_diag*1e-10)))
     item=groups.setdefault(group,{"group":group,"mesh_nodes":[],"vertices":0,"triangles":0,"bounds_min":lo.tolist(),"bounds_max":hi.tolist(),"long_thin_candidates":0,"degenerate_candidates":0})
     item["mesh_nodes"].append(str(node)); item["vertices"]+=len(pts); item["triangles"]+=len(faces)
     item["bounds_min"]=np.minimum(item["bounds_min"],lo).tolist(); item["bounds_max"]=np.maximum(item["bounds_max"],hi).tolist()
-    item["long_thin_candidates"]+=int(np.count_nonzero((ratios>30)&(longest>8)))
+    item["long_thin_candidates"]+=int(np.count_nonzero((ratios>30)&(longest>0.02)))
     item["degenerate_candidates"]+=degenerate; all_pts.append(pts); node_matrices[str(node)]=np.asarray(transform)
 containers=[n for n in scene.graph.nodes if "San Francisco" in str(n)]
 container=containers[0] if containers else None
