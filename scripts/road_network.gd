@@ -10,7 +10,6 @@ const ROAD_Y := 0.018
 const ASPHALT := Color(0.115, 0.12, 0.112)
 const ARTERIAL := Color(0.085, 0.09, 0.083)
 const COLLECTOR := Color(0.10, 0.105, 0.097)
-const WORLD_HALF := 10000.0
 const GRID_ANGLE := 0.035
 const GRID_SPACING := 400.0
 const RING_RADII := [2800.0, 5600.0, 8400.0]
@@ -33,7 +32,6 @@ static func _build_city_grid(parent: Node3D, rect: Rect2) -> void:
 	_build_grid_family(parent, rect, direction_b, direction_a)
 
 static func _build_grid_family(parent: Node3D, rect: Rect2, direction: Vector2, normal: Vector2) -> void:
-	var center := rect.position + rect.size * 0.5
 	var map_radius := 15000.0
 	var count := ceili(map_radius / GRID_SPACING) + 1
 	for index in range(-count, count + 1):
@@ -62,7 +60,6 @@ static func _build_radial_roads(parent: Node3D, rect: Rect2) -> void:
 		var angle := TAU * float(route) / float(RADIAL_ROUTES) + GRID_ANGLE * 0.5
 		var direction := Vector2(cos(angle), sin(angle))
 		_add_clipped_road(parent, rect, Vector2.ZERO, direction * reach, 20.0, ARTERIAL)
-		_add_clipped_road(parent, rect, Vector2.ZERO, -direction * reach, 20.0, ARTERIAL)
 
 static func _add_clipped_road(parent: Node3D, rect: Rect2, a: Vector2, b: Vector2, width: float, color: Color) -> void:
 	var clipped := _clip_segment(a, b, rect)
