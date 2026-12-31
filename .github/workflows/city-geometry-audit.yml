@@ -25,7 +25,7 @@ jobs:
             "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
             -o city_map.glb
           test "$(stat -c '%s' city_map.glb)" = "36496268"
-          echo "da695772f33471aeaa9a7111f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  city_map.glb" | sha256sum -c -
+          echo "da695772f33471aeaa9a7119f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  city_map.glb" | sha256sum -c -
       - name: Install Godot 4.8 headless and import the actual runtime scene
         run: |
           set -euo pipefail
