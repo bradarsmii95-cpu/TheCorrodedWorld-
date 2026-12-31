@@ -46,5 +46,5 @@ The interim city asset is generated and clipped by Godot 4.8/GDScript against th
 - 105 source building groups inspected; 98 mesh instances retain visible geometry above the platform.
 - 70,616 triangles were fully removed below the cut; clipped boundary triangles were rebuilt with interpolated vertex attributes.
 - Validation: 319,635 output triangles, 98 material slots, 92 texture references, and zero exported vertices below the cut plane.
-- Original source scale, ground anchor, and horizontal city center are retained by the runtime alignment code.
+- Original source scale, ground anchor, and horizontal city center are retained by the runtime alignment code. Runtime bounds are measured from transformed mesh vertices, not overestimated rotated AABBs, so the platform cut is checked against actual geometry.
 - This is an interim phone-test build. The separate audit for anomalous spikes and individual building lean is still pending.
