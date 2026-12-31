@@ -3,6 +3,7 @@ extends Control
 
 # 0.1.26: city geometry sliver cleanup build.
 # Release asset metadata lookup uses the canonical repository owner.
+# Authenticated release metadata request; no external CLI dependency.
 
 signal look_delta(delta: Vector2)
 signal game_started
