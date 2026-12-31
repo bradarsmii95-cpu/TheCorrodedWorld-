@@ -117,11 +117,11 @@ jobs:
           grep -Eq "static collision bodies=[1-9][0-9]*, meshes skipped=0" build/world-smoke-test.log
           grep -q "root axis correction Z=0deg (Godot GLTF basis)" build/world-smoke-test.log
           grep -q "tallest building=0.80" build/world-smoke-test.log
-          CITY_HEIGHT="$(sed -n 's/.*city bounds=([^,]*, \\([0-9.]*\\),.*/\\1/p' build/world-smoke-test.log | tail -1)"
+          CITY_HEIGHT="$(sed -n 's/.*city bounds=([^,]*, \([0-9.]*\),.*/\1/p' build/world-smoke-test.log | tail -1)"
           test -n "$CITY_HEIGHT"
           awk -v h="$CITY_HEIGHT" 'BEGIN { if (h <= 0 || h > 500) exit 1 }'
           ! grep -q "building ground alignment failed" build/world-smoke-test.log
-          LOWEST_CITY_Y="$(sed -n 's/.*city lowest geometry Y=\\([-0-9.]*\\).*/\\1/p' build/world-smoke-test.log | tail -1)"
+          LOWEST_CITY_Y="$(sed -n 's/.*city lowest geometry Y=\([-0-9.]*\).*/\1/p' build/world-smoke-test.log | tail -1)"
           test -n "$LOWEST_CITY_Y"
           awk -v y="$LOWEST_CITY_Y" 'BEGIN { if (y < -0.05 || y > 0.05) exit 1 }'
           ! grep -q "mimetype: image/webp" build/world-smoke-test.log
