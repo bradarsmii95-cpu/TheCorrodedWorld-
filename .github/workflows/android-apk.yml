@@ -44,6 +44,8 @@ jobs:
           apt-get install -y --no-install-recommends curl ca-certificates jq
 
       - name: Download city map asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           mkdir -p assets/city
