@@ -19,7 +19,7 @@ func _align_city_map() -> void:
 
 	# The source GLB stores its building-up axis along local -X after its per-mesh
 	# 90-degree Z rotations. Rotate the complete imported city back so vertical is +Y.
-	city_map.rotation = Vector3(0.0, 0.0, deg_to_rad(-90.0))
+	city_map.rotation = Vector3(0.0, 0.0, deg_to_rad(90.0))
 	var local_bounds := _collect_root_local_bounds(city_map)
 	var building_bounds := _collect_building_bounds(city_map)
 	if not local_bounds.has_volume() or local_bounds.size.y <= 0.001:
@@ -81,7 +81,7 @@ func _align_city_map() -> void:
 		", building ground Y=", final_building_ground_y,
 		", city bounds=", final_bounds.size,
 		", platform top Y=", WorldLayout.PLATFORM_TOP_Y,
-		", root axis correction Z=-90deg",
+		", root axis correction Z=+90deg",
 		", city lowest geometry Y=", final_bounds.position.y,
 		", region center=", target
 	)
@@ -101,7 +101,7 @@ func _transform_to_root_local(node: Node3D, root: Node3D) -> Transform3D:
 
 func _city_axis_correction() -> Transform3D:
 	return Transform3D(
-		Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(-90.0)),
+		Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(90.0)),
 		Vector3.ZERO
 	)
 
