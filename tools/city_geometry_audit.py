@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Read-only geometry audit for the source city GLB. Never modifies the source."""
-import json, math, os
-from collections import defaultdict
+"""Read-only inventory/audit of every mesh instance in the source city GLB."""
+import json, math, os, hashlib
 import numpy as np
 import trimesh
 
@@ -14,111 +13,100 @@ scene = trimesh.load(GLB, force="scene", process=False)
 if not isinstance(scene, trimesh.Scene) or not scene.geometry:
     raise SystemExit("ERROR: GLB contains no scene geometry")
 
-# Collect every mesh instance with its full node transform and hierarchy path.
+parents = dict(scene.graph.transforms.parents)
 instances = []
-all_building_points = []
-for node_name in scene.graph.nodes_geometry:
-    transform, geom_name = scene.graph[node_name]
+all_vertices = []
+for node in scene.graph.nodes_geometry:
+    transform, geom_name = scene.graph[node]
     geom = scene.geometry[geom_name]
-    if not isinstance(geom, trimesh.Trimesh) or len(geom.vertices) == 0:
+    if not isinstance(geom, trimesh.Trimesh) or not len(geom.vertices):
         continue
-    path = scene.graph.transforms.parents.get(node_name, [])
-    names = [str(x) for x in path] + [str(node_name)]
-    building_name = next((n for n in reversed(names) if n.startswith("BuildingMesh")), None)
-    verts = trimesh.transform_points(np.asarray(geom.vertices), transform)
-    instances.append((str(node_name), geom_name, building_name, verts, np.asarray(geom.faces), transform))
-    if building_name:
-        all_building_points.append((building_name, verts))
-
-if not instances:
-    raise SystemExit("ERROR: no mesh instances found")
-
-groups = defaultdict(list)
-for name, pts in all_building_points:
-    groups[name].append(pts)
-if not groups:
-    raise SystemExit("ERROR: no BuildingMesh groups found; refusing to guess building boundaries")
-
-building_stats = []
-for name, chunks in groups.items():
-    pts = np.vstack(chunks)
-    lo, hi = pts.min(axis=0), pts.max(axis=0)
-    center = pts - pts.mean(axis=0)
-    # Principal axis with greatest vertical contribution is a conservative tilt indicator.
-    cov = np.cov(center, rowvar=False) if len(pts) > 3 else np.eye(3)
-    vals, vecs = np.linalg.eigh(cov)
-    axis = vecs[:, int(np.argmax(vals))]
-    angle = math.degrees(math.acos(min(1.0, abs(float(axis[1])))))
-    building_stats.append({
-        "name": name, "vertices": int(len(pts)),
-        "bounds_min": lo.tolist(), "bounds_max": hi.tolist(),
-        "height_source_units": float(hi[1]-lo[1]),
-        "tilt_pca_degrees": angle,
-        "tilt_flag_over_5deg": bool(angle > 5.0),
-    })
-
-tallest = max(b["height_source_units"] for b in building_stats)
-scale = TARGET_HEIGHT / tallest
-# Match current game alignment: center complete city bounds on region, align building base to 0, then apply requested 180m drop.
-building_ground = min(b["bounds_min"][1] for b in building_stats)
-all_pts = np.vstack([i[3] for i in instances])
-city_center = (all_pts.min(axis=0) + all_pts.max(axis=0)) / 2.0
-world_y_offset = -building_ground * scale - DROP
-
-mesh_stats = []
-below_triangles = 0
-spike_candidates = []
-for node, geom_name, building, verts, faces, transform in instances:
-    world = verts * scale
-    world[:, 1] += world_y_offset
-    tri = world[faces]
-    tri_min = tri[:, :, 1].min(axis=1)
-    tri_max = tri[:, :, 1].max(axis=1)
-    below = int(np.count_nonzero(tri_max < PLATFORM_Y - 1e-4))
-    crossing = int(np.count_nonzero((tri_min < PLATFORM_Y - 1e-4) & (tri_max >= PLATFORM_Y - 1e-4)))
-    below_triangles += below
+    path = []
+    current = str(node)
+    seen = set()
+    while current and current not in seen:
+        seen.add(current)
+        path.append(current)
+        parent = parents.get(current)
+        if parent is None:
+            break
+        current = str(parent)
+    path.reverse()
+    vertices = trimesh.transform_points(np.asarray(geom.vertices), transform)
+    faces = np.asarray(geom.faces)
+    lo, hi = vertices.min(axis=0), vertices.max(axis=0)
+    # The transformed local up axis is a reliable instance-transform tilt measure;
+    # it does not infer a building's orientation from facade geometry.
+    up = np.asarray(transform[:3, :3]) @ np.array([0.0, 1.0, 0.0])
+    up /= max(float(np.linalg.norm(up)), 1e-12)
+    tilt = math.degrees(math.acos(min(1.0, abs(float(up[1])))))
+    tri = vertices[faces]
     edges = np.stack([
         np.linalg.norm(tri[:,1]-tri[:,0], axis=1),
         np.linalg.norm(tri[:,2]-tri[:,1], axis=1),
         np.linalg.norm(tri[:,0]-tri[:,2], axis=1)], axis=1)
+    ratios = edges.max(axis=1) / np.maximum(edges.min(axis=1), 1e-9)
     longest = edges.max(axis=1)
-    shortest = np.maximum(edges.min(axis=1), 1e-9)
-    ratios = longest / shortest
-    candidate_count = int(np.count_nonzero((ratios > 30.0) & (longest > 8.0)))
-    if candidate_count:
-        spike_candidates.append({"node": node, "geometry": geom_name, "triangles": candidate_count,
-                                 "max_edge_ratio": float(ratios.max())})
-    mesh_stats.append({"node": node, "geometry": geom_name, "building_group": building,
-                       "vertices": int(len(verts)), "triangles": int(len(faces)),
-                       "triangles_fully_below_platform": below, "triangles_crossing_platform": crossing,
-                       "long_thin_triangle_candidates": candidate_count})
+    tri_min = tri[:,:,1].min(axis=1)
+    tri_max = tri[:,:,1].max(axis=1)
+    # Current runtime applies scale based on actual BuildingMesh groups, anchors
+    # their lowest base to Y=0, then lowers the whole city by 180m.
+    instances.append({
+        "node": str(node), "geometry": str(geom_name), "hierarchy": path,
+        "vertices": int(len(vertices)), "triangles": int(len(faces)),
+        "bounds_min": lo.tolist(), "bounds_max": hi.tolist(),
+        "local_mesh_transform_tilt_degrees": tilt,
+        "tilt_flag_over_5deg": bool(tilt > 5.0),
+        "long_thin_triangle_candidates": int(np.count_nonzero((ratios > 30.0) & (longest > 8.0))),
+        "max_edge_ratio": float(ratios.max()) if len(ratios) else 0.0,
+        "triangles_below_source_y0": int(np.count_nonzero(tri_max < -1e-4)),
+        "triangles_crossing_source_y0": int(np.count_nonzero((tri_min < -1e-4) & (tri_max >= -1e-4))),
+    })
+    all_vertices.append(vertices)
 
+if not instances:
+    raise SystemExit("ERROR: no mesh instances found")
+all_pts = np.vstack(all_vertices)
+# Source-coordinate inventory only. Do not pretend this is the runtime clipping plane:
+# runtime Y uses BuildingMesh group bounds, target height, and the 180m forced drop.
 report = {
-    "source": GLB, "source_sha256_expected": "da695772f33471aeaa9a7111f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b",
-    "coordinate_model": {"target_building_height_m": TARGET_HEIGHT, "scale_factor": scale,
-                         "forced_city_drop_m": DROP, "platform_top_y": PLATFORM_Y,
-                         "world_y_offset_applied_after_scale": world_y_offset},
-    "summary": {"mesh_instances": len(instances), "building_groups": len(building_stats),
-                "total_triangles": int(sum(x["triangles"] for x in mesh_stats)),
-                "triangles_fully_below_platform": below_triangles,
-                "buildings_flagged_tilt_over_5deg": sum(x["tilt_flag_over_5deg"] for x in building_stats),
-                "nodes_with_long_thin_triangle_candidates": len(spike_candidates)},
-    "buildings": sorted(building_stats, key=lambda x: x["name"]),
-    "mesh_instances": mesh_stats,
-    "spike_candidates": spike_candidates,
-    "safety": "READ ONLY. No geometry or textures were modified. Review report before destructive cleanup."
+    "source": GLB,
+    "source_sha256_actual": hashlib.sha256(open(GLB,"rb").read()).hexdigest(),
+    "coordinate_model": {
+        "target_building_height_m": TARGET_HEIGHT,
+        "forced_city_drop_m": DROP,
+        "platform_top_y": PLATFORM_Y,
+        "runtime_alignment_formula": "scale = 326 / tallest BuildingMesh group height; root Y = -building_ground_y * scale - 180m",
+        "warning": "Per-mesh source Y=0 counts are diagnostic only; final clipping plane must be transformed through the exact runtime alignment."
+    },
+    "scene_hierarchy": {
+        "geometry_nodes": len(instances),
+        "all_node_names": [str(n) for n in scene.graph.nodes],
+        "parent_map": {str(k): str(v) for k,v in parents.items()},
+        "geometry_name_to_instance_count": {str(g): sum(1 for x in instances if x["geometry"] == str(g)) for g in scene.geometry}
+    },
+    "source_bounds": {"min": all_pts.min(axis=0).tolist(), "max": all_pts.max(axis=0).tolist()},
+    "summary": {
+        "mesh_instances": len(instances),
+        "unique_geometry_objects": len(scene.geometry),
+        "total_triangles": int(sum(x["triangles"] for x in instances)),
+        "instances_with_transform_tilt_over_5deg": sum(x["tilt_flag_over_5deg"] for x in instances),
+        "long_thin_triangle_candidates": sum(x["long_thin_triangle_candidates"] for x in instances),
+        "triangles_below_source_y0": sum(x["triangles_below_source_y0"] for x in instances),
+        "triangles_crossing_source_y0": sum(x["triangles_crossing_source_y0"] for x in instances)
+    },
+    "mesh_instances": instances,
+    "safety": "READ ONLY. Original GLB and textures are untouched. No cleanup has been applied."
 }
-with open("city-geometry-audit.json", "w", encoding="utf-8") as f:
-    json.dump(report, f, ensure_ascii=False, indent=2)
-with open("city-geometry-audit.txt", "w", encoding="utf-8") as f:
+with open("city-geometry-audit.json","w",encoding="utf-8") as f:
+    json.dump(report,f,ensure_ascii=False,indent=2)
+with open("city-geometry-audit.txt","w",encoding="utf-8") as f:
     f.write("CITY GEOMETRY AUDIT (READ ONLY)\\n")
-    f.write(json.dumps(report["coordinate_model"], indent=2) + "\\n\\n")
-    f.write(json.dumps(report["summary"], indent=2) + "\\n\\n")
-    f.write("BUILDINGS\\n")
-    for b in sorted(building_stats, key=lambda x: x["name"]):
-        f.write(f'{b["name"]}: height={b["height_source_units"]:.3f} source units; PCA tilt={b["tilt_pca_degrees"]:.2f} deg; vertices={b["vertices"]}; flag={b["tilt_flag_over_5deg"]}\\n')
-    f.write("\\nLONG/THIN TRIANGLE CANDIDATES\\n")
-    for x in spike_candidates:
-        f.write(f'{x["node"]} / {x["geometry"]}: {x["triangles"]} candidate triangles; max edge ratio={x["max_edge_ratio"]:.1f}\\n')
-print(json.dumps(report["summary"], ensure_ascii=False))
-print("Read-only geometry audit complete.")
+    f.write(json.dumps(report["coordinate_model"],ensure_ascii=False,indent=2)+"\\n\\n")
+    f.write(json.dumps(report["summary"],ensure_ascii=False,indent=2)+"\\n\\n")
+    f.write("SCENE NODES / HIERARCHY\\n")
+    f.write(json.dumps(report["scene_hierarchy"],ensure_ascii=False,indent=2)+"\\n\\n")
+    for item in instances:
+        f.write(json.dumps(item,ensure_ascii=False)+"\\n")
+print(json.dumps(report["summary"],ensure_ascii=False))
+print("Read-only mesh inventory complete.")
