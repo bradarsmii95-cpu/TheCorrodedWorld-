@@ -1,7 +1,7 @@
 extends Node3D
 
 const WorldLayout = preload("res://scripts/world_layout.gd")
-const FORCED_CITY_DROP_METERS := 175.0
+const FORCED_CITY_DROP_METERS := 180.0
 ## Fits the imported city to the real world scale and seats it on the permanent region platform.
 
 @export var map_path: NodePath = NodePath("../CityMap")
@@ -53,7 +53,7 @@ func _align_city_map() -> void:
 		target.z - local_center.z * scale_factor
 	)
 	# Temporary user-requested correction: lower the entire visible city and its
-	# generated collision geometry by exactly 175 world metres.
+	# generated collision geometry by exactly 180 world metres.
 	city_map.position.y -= FORCED_CITY_DROP_METERS
 	await get_tree().process_frame
 
