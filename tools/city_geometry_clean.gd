@@ -1,7 +1,7 @@
 extends SceneTree
 
 const SOURCE_GLB := "res://assets/city/city_map.glb"
-const OUTPUT_GLB := "res://city_map_clean.glb"
+const OUTPUT_SCENE := "res://city_map_cleaned.scn"
 const TARGET_HEIGHT := 326.0
 const FORCED_DROP := 180.0
 const EPSILON := 0.000001
@@ -162,37 +162,28 @@ func _run() -> void:
 		" removed_triangles=", total_removed_triangles,
 		" changed_meshes=", changed_meshes,
 		" preserved_material_slots=", preserved_material_slots)
-	var document := GLTFDocument.new()
-	var state := GLTFState.new()
-	var export_error := document.append_from_scene(root, state)
-	if export_error != OK:
-		push_error("CLEAN: GLTF append_from_scene failed: " + str(export_error))
+	var packed_clean := PackedScene.new()
+	var pack_error := packed_clean.pack(root)
+	if pack_error != OK:
+		push_error("CLEAN: PackedScene.pack failed: " + str(pack_error))
 		quit(6)
 		return
-	var buffer := document.generate_buffer(state)
-	if buffer.is_empty():
-		push_error("CLEAN: GLTF export produced an empty buffer")
+	var save_error := ResourceSaver.save(packed_clean, OUTPUT_SCENE, ResourceSaver.FLAG_BUNDLE_RESOURCES)
+	if save_error != OK:
+		push_error("CLEAN: ResourceSaver failed to bundle cleaned scene: " + str(save_error))
 		quit(7)
 		return
-	var file := FileAccess.open(OUTPUT_GLB, FileAccess.WRITE)
-	if file == null:
-		push_error("CLEAN: cannot write cleaned GLB")
+	print("CLEAN: saved bundled Godot scene ", OUTPUT_SCENE,
+		" bytes=", FileAccess.get_file_as_bytes(OUTPUT_SCENE).size())
+	var verify_packed := load(OUTPUT_SCENE) as PackedScene
+	if verify_packed == null:
+		push_error("CLEAN: saved PackedScene could not be loaded")
 		quit(8)
 		return
-	file.store_buffer(buffer)
-	file.close()
-	print("CLEAN: exported ", OUTPUT_GLB, " bytes=", buffer.size())
-	var verify_document := GLTFDocument.new()
-	var verify_state := GLTFState.new()
-	var verify_error := verify_document.append_from_file(OUTPUT_GLB, verify_state)
-	if verify_error != OK:
-		push_error("CLEAN: exported GLB failed to parse: " + str(verify_error))
-		quit(9)
-		return
-	var verify_root := verify_document.generate_scene(verify_state) as Node3D
+	var verify_root := verify_packed.instantiate() as Node3D
 	if verify_root == null:
-		push_error("CLEAN: exported GLB did not produce a Node3D scene")
-		quit(10)
+		push_error("CLEAN: saved PackedScene did not instantiate as Node3D")
+		quit(9)
 		return
 	get_root().add_child(verify_root)
 	var verified_min_y := INF
@@ -217,30 +208,32 @@ func _run() -> void:
 			var verify_vertices: PackedVector3Array = verify_arrays[Mesh.ARRAY_VERTEX]
 			var verify_indices: PackedInt32Array = verify_arrays[Mesh.ARRAY_INDEX]
 			verified_triangles += int((verify_indices.size() if not verify_indices.is_empty() else verify_vertices.size()) / 3)
-			if verify_mesh_node.mesh.surface_get_material(surface) != null:
+			var verify_material := verify_mesh_node.mesh.surface_get_material(surface)
+			if verify_material != null:
 				verified_material_slots += 1
-				verified_texture_slots += _material_texture_count(verify_mesh_node.mesh.surface_get_material(surface))
+				verified_texture_slots += _material_texture_count(verify_material)
 			for vertex in verify_vertices:
 				verified_min_y = minf(verified_min_y, (verify_rel * vertex).y)
-		if verified_min_y < clip_y - 0.0001:
-			push_error("CLEAN: validation found geometry below platform plane; min Y=" + str(verified_min_y))
-			quit(11)
-			return
+	if verified_min_y < clip_y - 0.0001:
+		push_error("CLEAN: bundled scene contains geometry below platform plane; min Y=" + str(verified_min_y))
+		quit(10)
+		return
 	if verified_meshes == 0:
-		push_error("CLEAN: exported GLB contains no visible mesh instances")
-		quit(12)
+		push_error("CLEAN: bundled scene contains no visible mesh instances")
+		quit(11)
 		return
 	if verified_material_slots < preserved_material_slots:
-		push_error("CLEAN: material slots were lost during GLB export")
-		quit(13)
+		push_error("CLEAN: material slots were lost while bundling scene")
+		quit(12)
 		return
 	if verified_texture_slots < retained_texture_slots:
-		push_error("CLEAN: texture slots were lost during GLB export; retained=" + str(retained_texture_slots) + " exported=" + str(verified_texture_slots))
-		quit(14)
+		push_error("CLEAN: texture slots were lost while bundling scene; retained=" + str(retained_texture_slots) + " exported=" + str(verified_texture_slots))
+		quit(13)
 		return
 	print("CLEAN VALIDATION: meshes=", verified_meshes, " triangles=", verified_triangles,
-		" materials=", verified_material_slots, " texture_slots=", verified_texture_slots, " min_root_y=", verified_min_y,
-		" clip_plane_y=", clip_y, " below_plane_vertices=0")
+		" materials=", verified_material_slots, " texture_slots=", verified_texture_slots,
+		" min_root_y=", verified_min_y, " clip_plane_y=", clip_y,
+		" below_plane_vertices=0")
 	verify_root.queue_free()
 	root.queue_free()
 	quit(0)
