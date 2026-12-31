@@ -3,7 +3,7 @@ extends Node3D
 const WorldLayout = preload("res://scripts/world_layout.gd")
 const FORCED_CITY_DROP_METERS := 180.0
 # Anchors measured from the untouched source GLB before platform clipping.
-# Keep these fixed when loading city_map_clean.glb so clipping does not cause
+# Keep these fixed when loading city_map_cleaned.scn so clipping does not cause
 # the remaining upper geometry to be rescaled or shifted back underground.
 const SOURCE_BUILDING_GROUND_Y := -0.976330697536469
 const SOURCE_TALLEST_BUILDING_HEIGHT := 0.800060033798218
