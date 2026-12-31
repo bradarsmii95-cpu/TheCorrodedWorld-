@@ -2,6 +2,11 @@ extends Node3D
 
 const WorldLayout = preload("res://scripts/world_layout.gd")
 const FORCED_CITY_DROP_METERS := 180.0
+# Anchors measured from the untouched source GLB before platform clipping.
+# Keep these fixed when loading city_map_clean.glb so clipping does not cause
+# the remaining upper geometry to be rescaled or shifted back underground.
+const SOURCE_BUILDING_GROUND_Y := -0.976330697536469
+const SOURCE_TALLEST_BUILDING_HEIGHT := 0.800060033798218
 ## Fits the imported city to the real world scale and seats it on the permanent region platform.
 
 @export var map_path: NodePath = NodePath("../CityMap")
@@ -30,14 +35,14 @@ func _align_city_map() -> void:
 		push_error("CityMapAlignment: no BuildingMesh groups with mesh geometry were found.")
 		return
 
-	var tallest_building_height := 0.0
-	var building_ground_y := INF
-	for value in building_bounds.values():
-		var bounds: AABB = value
-		tallest_building_height = maxf(tallest_building_height, bounds.size.y)
-		building_ground_y = minf(building_ground_y, bounds.position.y)
+	# The cleaned GLB has its lower triangles clipped at the platform plane.
+	# Recomputing these anchors from the clipped mesh would incorrectly rescale
+	# the remaining visible city to 326m and move the cut underground.
+	# Use the immutable source-GLB anchors for both scale and city placement.
+	var tallest_building_height := SOURCE_TALLEST_BUILDING_HEIGHT
+	var building_ground_y := SOURCE_BUILDING_GROUND_Y
 	if tallest_building_height <= 0.001 or not is_finite(building_ground_y):
-		push_error("CityMapAlignment: invalid building geometry bounds.")
+		push_error("CityMapAlignment: invalid source building geometry anchors.")
 		return
 
 	var scale_factor := target_tallest_building_height / tallest_building_height
