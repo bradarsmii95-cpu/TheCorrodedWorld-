@@ -31,12 +31,21 @@ containers=[n for n in scene.graph.nodes if "San Francisco" in str(n)]
 container=containers[0] if containers else None
 container_world=np.asarray(scene.graph.get(container)[0]) if container else np.eye(4)
 container_inv=np.linalg.inv(container_world)
+group_axes=[]
 for name,item in groups.items():
     if name=="__UNASSIGNED__": continue
     gw,_=scene.graph.get(name); rel=container_inv@np.asarray(gw)
     up=rel[:3,:3]@np.array([0.,1.,0.]); up=up/max(np.linalg.norm(up),1e-12)
     item["group_up_axis_relative_to_city_container"]=up.tolist()
-    item["tilt_from_container_y_deg"]=math.degrees(math.acos(min(1.,abs(float(up[1])))))
+    group_axes.append(up)
+# All imported building groups share a common transform. Compare each group to
+# the dominant group axis to isolate individual deviations from global conversion.
+dominant=np.mean(np.asarray(group_axes),axis=0); dominant=dominant/max(np.linalg.norm(dominant),1e-12)
+for name,item in groups.items():
+    if name=="__UNASSIGNED__": continue
+    up=np.asarray(item["group_up_axis_relative_to_city_container"])
+    item["tilt_from_dominant_building_axis_deg"]=math.degrees(math.acos(min(1.,abs(float(np.dot(up,dominant))))))
+    item["group_axis_angle_from_world_y_deg"]=math.degrees(math.acos(min(1.,abs(float(up[1])))))
     size=np.asarray(item["bounds_max"])-np.asarray(item["bounds_min"])
     item["root_space_size"]=size.tolist(); item["root_space_height_y"]=float(size[1])
     item["source_root_bottom_y"]=float(item["bounds_min"][1]); item["source_root_top_y"]=float(item["bounds_max"][1])
@@ -58,10 +67,13 @@ report={
  "note":"Full scene-root transforms and BuildingMesh parent aggregation, matching Godot _transform_to_root_local and _collect_building_bounds."},
  "scene":{"all_geometry_nodes":len(node_matrices),"building_groups":len(valid),"unassigned_mesh_nodes":len(groups.get("__UNASSIGNED__",{}).get("mesh_nodes",[])),
  "common_city_container":str(container),"common_container_world_matrix":container_world.tolist(),
- "common_container_up_axis":(container_world[:3,:3]@np.array([0.,1.,0.])).tolist()},
+ "common_container_up_axis":(container_world[:3,:3]@np.array([0.,1.,0.])).tolist(),
+ "dominant_building_group_up_axis":dominant.tolist(),
+ "dominant_axis_angle_from_world_y_deg":math.degrees(math.acos(min(1.,abs(float(dominant[1])))))},
  "summary":{"building_groups":len(valid),"total_triangles":int(sum(x["triangles"] for x in groups.values())),
  "tallest_group":tallest["group"],"tallest_height_m":TARGET_HEIGHT,
- "groups_with_individual_tilt_over_5deg":sum(x["tilt_from_container_y_deg"]>5 for x in valid),
+ "groups_with_individual_tilt_over_5deg":sum(x["tilt_from_dominant_building_axis_deg"]>5 for x in valid),
+ "dominant_building_axis_angle_from_world_y_deg":math.degrees(math.acos(min(1.,abs(float(dominant[1]))))),
  "groups_with_geometry_below_platform_after_drop":sum(x["geometry_below_platform_after_forced_drop"] for x in valid),
  "long_thin_triangle_candidates":sum(x["long_thin_candidates"] for x in groups.values()),
  "degenerate_triangle_candidates":sum(x["degenerate_candidates"] for x in groups.values()),
