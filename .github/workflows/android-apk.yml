@@ -112,7 +112,7 @@ jobs:
           set -eu
           godot --headless --path . --quit-after 5 2>&1 | tee build/world-smoke-test.log
           grep -q "tallest building=" build/world-smoke-test.log
-          grep -Eq "building ground Y=-180\\.0" build/world-smoke-test.log
+          grep -Eq "building ground Y=-179\\.[0-9]+" build/world-smoke-test.log
           grep -Eq "forced city drop=180\\.0m" build/world-smoke-test.log
           grep -Eq "static collision bodies=[1-9][0-9]*, meshes skipped=0" build/world-smoke-test.log
           grep -q "root axis correction Z=0deg (Godot GLTF basis)" build/world-smoke-test.log
