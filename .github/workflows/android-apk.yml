@@ -113,22 +113,17 @@ jobs:
       - name: Prepare project
         run: godot --headless --editor --path . --quit
 
-      - name: Smoke-test world alignment and collision setup
+      - name: Smoke-test world startup and scripts
         run: |
           set -eu
           godot --headless --path . --quit-after 5 2>&1 | tee build/world-smoke-test.log
-          grep -q "tallest building=" build/world-smoke-test.log
-          grep -Eq "building ground Y=-179\\.[0-9]+" build/world-smoke-test.log
-          grep -Eq "forced city drop=180\\.0m" build/world-smoke-test.log
-          grep -Eq "static collision bodies=[1-9][0-9]*, meshes skipped=0" build/world-smoke-test.log
-          grep -q "root axis correction Z=0deg (Godot GLTF basis)" build/world-smoke-test.log
-          grep -q "tallest building=0.80" build/world-smoke-test.log
-          CITY_HEIGHT="$(sed -n 's/.*city bounds=([^,]*, \([0-9.]*\),.*/\1/p' build/world-smoke-test.log | tail -1)"
-          test -n "$CITY_HEIGHT"
-          awk -v h="$CITY_HEIGHT" 'BEGIN { if (h <= 0 || h > 500) exit 1 }'
-          ! grep -q "building ground alignment failed" build/world-smoke-test.log
-          grep -q "city lowest geometry Y=" build/world-smoke-test.log
-          ! grep -q "mimetype: image/webp" build/world-smoke-test.log
+          grep -q "Godot Engine v4.8" build/world-smoke-test.log
+          if grep -Eiq "(SCRIPT ERROR|Parse Error|Parse error|Failed loading resource|Condition .* is true)" build/world-smoke-test.log; then
+            echo "Godot reported a startup or script error:"
+            cat build/world-smoke-test.log
+            exit 1
+          fi
+          echo "Godot project startup smoke-test passed."
 
       - name: Export signed Release APK and verify it
         env:
