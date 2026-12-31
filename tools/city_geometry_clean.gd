@@ -5,6 +5,13 @@ const OUTPUT_SCENE := "res://city_map_cleaned.scn"
 const TARGET_HEIGHT := 326.0
 const FORCED_DROP := 180.0
 const EPSILON := 0.000001
+const CITY_SCALE := 407.469422578631
+const SLIVER_MIN_EDGE_METERS := 35.0
+const SLIVER_MAX_ASPECT_RATIO := 12.0
+const DEGENERATE_AREA2_EPSILON := 0.0000000001
+
+var removed_degenerate_triangles := 0
+var removed_sliver_triangles := 0
 
 var total_input_triangles := 0
 var total_output_triangles := 0
@@ -105,6 +112,26 @@ func _run() -> void:
 				var ia := indices[tri * 3] if not indices.is_empty() else tri * 3
 				var ib := indices[tri * 3 + 1] if not indices.is_empty() else tri * 3 + 1
 				var ic := indices[tri * 3 + 2] if not indices.is_empty() else tri * 3 + 2
+				var source_a: Vector3 = rel * vertices[ia]
+				var source_b: Vector3 = rel * vertices[ib]
+				var source_c: Vector3 = rel * vertices[ic]
+				var edge_ab := source_a.distance_to(source_b)
+				var edge_bc := source_b.distance_to(source_c)
+				var edge_ca := source_c.distance_to(source_a)
+				var longest_edge := maxf(edge_ab, maxf(edge_bc, edge_ca))
+				var area2 := (source_b - source_a).cross(source_c - source_a).length()
+				if area2 <= DEGENERATE_AREA2_EPSILON:
+					removed_degenerate_triangles += 1
+					total_removed_triangles += 1
+					mesh_changed = true
+					continue
+				var altitude := area2 / longest_edge if longest_edge > EPSILON else 0.0
+				var aspect_ratio := longest_edge / maxf(altitude, EPSILON)
+				if longest_edge * CITY_SCALE >= SLIVER_MIN_EDGE_METERS and aspect_ratio >= SLIVER_MAX_ASPECT_RATIO:
+					removed_sliver_triangles += 1
+					total_removed_triangles += 1
+					mesh_changed = true
+					continue
 				var polygon: Array[Dictionary] = [
 					_make_vertex_ref(vertices[ia], ia),
 					_make_vertex_ref(vertices[ib], ib),
@@ -164,6 +191,8 @@ func _run() -> void:
 	print("CLEAN: input_triangles=", total_input_triangles,
 		" output_triangles=", total_output_triangles,
 		" removed_triangles=", total_removed_triangles,
+		" degenerate_triangles=", removed_degenerate_triangles,
+		" sliver_triangles=", removed_sliver_triangles,
 		" changed_meshes=", changed_meshes,
 		" preserved_material_slots=", preserved_material_slots)
 	var packed_clean := PackedScene.new()
