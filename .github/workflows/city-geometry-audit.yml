@@ -21,8 +21,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL --retry 3 --retry-delay 2 -H "Accept: application/octet-stream" \
-            "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/assets/972396211" \
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
             -o city_map.glb
           python - <<'PY'
           import hashlib, pathlib
