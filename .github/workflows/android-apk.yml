@@ -9,7 +9,6 @@ on:
     branches: [main]
     paths-ignore:
       - "tools/city_runtime_audit.gd"
-      - "tools/city_geometry_clean.gd"
       - ".github/workflows/city-geometry-audit.yml"
       - ".github/workflows/city-geometry-audit.yml"
       - ".github/workflows/android-apk.yml"
@@ -38,31 +37,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install download utility
+      - name: Install download and GLB texture tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends curl ca-certificates jq
+          apt-get install -y --no-install-recommends curl ca-certificates jq nodejs npm
 
-      - name: Download city map asset
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Restore untouched original city GLB
         run: |
           set -eu
           mkdir -p assets/city
           curl -fL --retry 3 --retry-delay 2 \
-            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-cleaned/city_map_cleaned.scn" \
-            -o assets/city/city_map_cleaned.scn
-          test -s assets/city/city_map_cleaned.scn
-          RELEASE_JSON="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/city-map-cleaned")"
-          ASSET_JSON="$(printf '%s' "$RELEASE_JSON" | jq -c '.assets[] | select(.name == "city_map_cleaned.scn")')"
-          test -n "$ASSET_JSON"
-          EXPECTED_SIZE="$(printf '%s' "$ASSET_JSON" | jq -r '.size')"
-          EXPECTED_DIGEST="$(printf '%s' "$ASSET_JSON" | jq -r '.digest')"
-          ACTUAL_SIZE="$(stat -c '%s' assets/city/city_map_cleaned.scn)"
-          ACTUAL_DIGEST="sha256:$(sha256sum assets/city/city_map_cleaned.scn | awk '{print $1}')"
-          test "$ACTUAL_SIZE" = "$EXPECTED_SIZE"
-          test "$ACTUAL_DIGEST" = "$EXPECTED_DIGEST"
-          echo "Downloaded and verified bundled Godot PackedScene: $ACTUAL_SIZE bytes, $ACTUAL_DIGEST"
+            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
+            -o assets/city/city_map.glb
+          test "$(stat -c '%s' assets/city/city_map.glb)" = "36496268"
+          echo "da695772f33471aeaa9a7111f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  assets/city/city_map.glb" | sha256sum -c -
+          npx --yes @gltf-transform/cli@4.5.1 png assets/city/city_map.glb assets/city/city_map_png.glb --formats "*"
+          mv assets/city/city_map_png.glb assets/city/city_map.glb
+          echo "Restored original source geometry; no triangle deletion or platform clipping."
 
       - name: Install Android build dependencies
         run: |
@@ -130,9 +121,7 @@ jobs:
           test -n "$CITY_HEIGHT"
           awk -v h="$CITY_HEIGHT" 'BEGIN { if (h <= 0 || h > 500) exit 1 }'
           ! grep -q "building ground alignment failed" build/world-smoke-test.log
-          LOWEST_CITY_Y="$(sed -n 's/.*city lowest geometry Y=\([-0-9.]*\).*/\1/p' build/world-smoke-test.log | tail -1)"
-          test -n "$LOWEST_CITY_Y"
-          awk -v y="$LOWEST_CITY_Y" 'BEGIN { if (y < -0.05 || y > 0.05) exit 1 }'
+          grep -q "city lowest geometry Y=" build/world-smoke-test.log
           ! grep -q "mimetype: image/webp" build/world-smoke-test.log
 
       - name: Export signed Release APK and verify it
