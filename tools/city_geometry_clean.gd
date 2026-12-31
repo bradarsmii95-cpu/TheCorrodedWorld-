@@ -172,6 +172,60 @@ func _run() -> void:
 	file.store_buffer(buffer)
 	file.close()
 	print("CLEAN: exported ", OUTPUT_GLB, " bytes=", buffer.size())
+	var verify_document := GLTFDocument.new()
+	var verify_state := GLTFState.new()
+	var verify_error := verify_document.append_from_file(OUTPUT_GLB, verify_state)
+	if verify_error != OK:
+		push_error("CLEAN: exported GLB failed to parse: " + str(verify_error))
+		quit(9)
+		return
+	var verify_root := verify_document.generate_scene(verify_state) as Node3D
+	if verify_root == null:
+		push_error("CLEAN: exported GLB did not produce a Node3D scene")
+		quit(10)
+		return
+	get_root().add_child(verify_root)
+	var verified_min_y := INF
+	var verified_triangles := 0
+	var verified_meshes := 0
+	var verified_material_slots := 0
+	var verify_stack: Array[Node] = [verify_root]
+	while not verify_stack.is_empty():
+		var verify_node: Node = verify_stack.pop_back()
+		for child in verify_node.get_children():
+			verify_stack.append(child)
+		if verify_node is not MeshInstance3D:
+			continue
+		var verify_mesh_node := verify_node as MeshInstance3D
+		if verify_mesh_node.mesh == null:
+			continue
+		verified_meshes += 1
+		var verify_rel := _relative_to_root(verify_mesh_node, verify_root)
+		for surface in range(verify_mesh_node.mesh.get_surface_count()):
+			var verify_arrays := verify_mesh_node.mesh.surface_get_arrays(surface)
+			var verify_vertices: PackedVector3Array = verify_arrays[Mesh.ARRAY_VERTEX]
+			var verify_indices: PackedInt32Array = verify_arrays[Mesh.ARRAY_INDEX]
+			verified_triangles += int((verify_indices.size() if not verify_indices.is_empty() else verify_vertices.size()) / 3)
+			if verify_mesh_node.mesh.surface_get_material(surface) != null:
+				verified_material_slots += 1
+			for vertex in verify_vertices:
+				verified_min_y = minf(verified_min_y, (verify_rel * vertex).y)
+		if verified_min_y < clip_y - 0.0001:
+			push_error("CLEAN: validation found geometry below platform plane; min Y=" + str(verified_min_y))
+			quit(11)
+			return
+	if verified_meshes != mesh_nodes.size():
+		push_error("CLEAN: mesh instance count changed during GLB export; before=" + str(mesh_nodes.size()) + " after=" + str(verified_meshes))
+		quit(12)
+		return
+	if verified_material_slots < preserved_material_slots:
+		push_error("CLEAN: material slots were lost during GLB export")
+		quit(13)
+		return
+	print("CLEAN VALIDATION: meshes=", verified_meshes, " triangles=", verified_triangles,
+		" materials=", verified_material_slots, " min_root_y=", verified_min_y,
+		" clip_plane_y=", clip_y, " below_plane_vertices=0")
+	verify_root.queue_free()
 	root.queue_free()
 	quit(0)
 
