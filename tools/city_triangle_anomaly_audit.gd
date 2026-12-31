@@ -97,10 +97,25 @@ func _run() -> void:
 		return
 	file.store_string(JSON.stringify(report, "\t"))
 	file.close()
-	print("TRIANGLE AUDIT: median edge=", median_edge, "m candidates=", filtered.size())
-	for i in range(mini(30, filtered.size())):
-		var row: Dictionary = filtered[i]
-		print("TRIANGLE OUTLIER: ", row["mesh"], " tri=", row["triangle"], " edge=", row["longest_edge_m"], "m aspect=", row["aspect_ratio"], " area=", row["area_m2"], "m2")
+	var degenerate_count := 0
+	var nondegenerate: Array[Dictionary] = []
+	for row in filtered:
+		if float(row["area_m2"]) < 0.000001:
+			degenerate_count += 1
+		else:
+			nondegenerate.append(row)
+	nondegenerate.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return float(x["aspect_ratio"]) > float(y["aspect_ratio"])
+	)
+	print("TRIANGLE AUDIT: median edge=", median_edge, "m candidates=", filtered.size(),
+		" exact/near-zero-area candidates=", degenerate_count,
+		" nondegenerate candidates=", nondegenerate.size())
+	for i in range(mini(50, nondegenerate.size())):
+		var row: Dictionary = nondegenerate[i]
+		print("NONDEGENERATE OUTLIER: ", row["mesh"], " tri=", row["triangle"],
+			" edge=", row["longest_edge_m"], "m shortest=", row["shortest_edge_m"],
+			"m altitude=", row["altitude_m"], "m aspect=", row["aspect_ratio"],
+			" area=", row["area_m2"], "m2 vertices=", row["vertices_source"])
 	quit(0)
 
 func _relative_to_root(node: Node3D, root: Node3D) -> Transform3D:
