@@ -1,0 +1,68 @@
+name: Diagnose city GLB
+on:
+  push:
+    branches: [diagnose-city-asset]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download original city GLB
+        run: |
+          set -eu
+          curl -fL --retry 3 "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" -o city.glb
+          echo "da695772f33471aeaa9a7119f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  city.glb" | sha256sum -c -
+      - name: Inspect GLB node hierarchy and source geometry bounds
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          data=open('city.glb','rb').read()
+          magic,version,total=struct.unpack_from('<III',data,0)
+          assert magic==0x46546C67 and version==2
+          off=12
+          doc=None
+          while off<total:
+              n,kind=struct.unpack_from('<II',data,off); off+=8
+              chunk=data[off:off+n]; off+=n
+              if kind==0x4E4F534A: doc=json.loads(chunk.decode('utf-8')); break
+          assert doc
+          nodes=doc.get('nodes',[]); meshes=doc.get('meshes',[]); accessors=doc.get('accessors',[])
+          children={i:n.get('children',[]) for i,n in enumerate(nodes)}
+          parents={}
+          for i,n in enumerate(nodes):
+              for c in n.get('children',[]): parents[c]=i
+          def path(i):
+              out=[]
+              while i is not None:
+                  out.append(nodes[i].get('name',f'node_{i}'))
+                  i=parents.get(i)
+              return '/'.join(reversed(out))
+          def descendants(i):
+              yield i
+              for c in children[i]:
+                  yield from descendants(c)
+          print('GLB scene stats: nodes=%d meshes=%d accessors=%d scenes=%d'%(len(nodes),len(meshes),len(accessors),len(doc.get('scenes',[]))))
+          print('ROOT NODES:')
+          roots=[i for i in range(len(nodes)) if i not in parents]
+          for i in roots: print(' ',i,path(i),'children=',len(children[i]))
+          groups=[i for i,n in enumerate(nodes) if n.get('name','').startswith('BuildingMesh')]
+          print('BUILDING GROUPS:',len(groups))
+          for i in groups:
+              print('GROUP',i,path(i),'translation=',nodes[i].get('translation'),'rotation=',nodes[i].get('rotation'),'scale=',nodes[i].get('scale'),'matrix=',nodes[i].get('matrix'))
+              for j in descendants(i):
+                  n=nodes[j]
+                  if 'mesh' not in n: continue
+                  m=meshes[n['mesh']]
+                  print('  MESH NODE',j,path(j),'mesh=',n['mesh'],'mesh_name=',m.get('name'),'node_tr=',n.get('translation'),'node_scale=',n.get('scale'),'node_matrix=',n.get('matrix'))
+                  for p,prim in enumerate(m.get('primitives',[])):
+                      ai=prim.get('attributes',{}).get('POSITION')
+                      if ai is not None:
+                          a=accessors[ai]
+                          print('    PRIM',p,'POSITION accessor=',ai,'count=',a.get('count'),'min=',a.get('min'),'max=',a.get('max'))
+          print('UNMATCHED MESH NODES:')
+          for i,n in enumerate(nodes):
+              if 'mesh' in n and not any(i in set(descendants(g)) for g in groups):
+                  m=meshes[n['mesh']]
+                  print(' ',i,path(i),'mesh=',n['mesh'],m.get('name'),'tr=',n.get('translation'),'scale=',n.get('scale'))
+          PY
