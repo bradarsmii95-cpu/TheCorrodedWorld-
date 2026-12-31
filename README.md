@@ -33,3 +33,8 @@ The grid, stable region identity, streaming lifecycle, separate city/periphery s
 ## Build
 
 Every push to `main` starts the Android build workflow. The release page publishes a directly downloadable APK; the Actions artifact is retained as a secondary CI copy.
+
+
+## City geometry audit
+
+The original city GLB is preserved unchanged. Geometry inventory and alignment diagnostics run separately; Android releases are published only for commits marked `[release]` or an explicitly approved manual workflow dispatch.
