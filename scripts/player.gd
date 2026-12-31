@@ -15,6 +15,11 @@ var _game_active := false
 var _flight_mode := false
 var _flight_vertical_input := 0.0
 var _run_mode := false
+var _map_mode := false
+var _map_height := 80.0
+var _saved_camera_pivot_position := Vector3.ZERO
+var _saved_camera_pivot_rotation := Vector3.ZERO
+var _saved_camera_position := Vector3.ZERO
 
 func _ready() -> void:
 	touch_controls.look_delta.connect(_on_touch_look)
@@ -61,6 +66,9 @@ func set_flight_vertical_input(value: float) -> void:
 	_flight_vertical_input = clampf(value, -1.0, 1.0)
 
 func _physics_process(delta: float) -> void:
+	if _map_mode:
+		velocity = Vector3.ZERO
+		return
 	var input_vector := touch_controls.movement
 	var keyboard_vector := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if keyboard_vector.length() > 0.05:
@@ -110,6 +118,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func set_map_mode(enabled: bool) -> void:
+	if _map_mode == enabled:
+		return
+	_map_mode = enabled
+	if enabled:
+		_saved_camera_pivot_position = camera_pivot.position
+		_saved_camera_pivot_rotation = camera_pivot.rotation
+		_saved_camera_position = $CameraPivot/Camera3D.position
+		_map_height = 80.0
+		camera_pivot.position = Vector3(0.0, _map_height, 0.0)
+		camera_pivot.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+		$CameraPivot/Camera3D.position = Vector3.ZERO
+	else:
+		camera_pivot.position = _saved_camera_pivot_position
+		camera_pivot.rotation = _saved_camera_pivot_rotation
+		$CameraPivot/Camera3D.position = _saved_camera_position
+
+func apply_map_gesture(distance_delta: float, center_delta: Vector2) -> void:
+	if not _map_mode:
+		return
+	# Fingers spreading apart zooms in; bringing them together zooms out.
+	_map_height = clampf(_map_height - distance_delta * 0.12, 12.0, 1200.0)
+	camera_pivot.position.y = _map_height
+	var pan_scale := _map_height * 0.0025
+	global_position.x -= center_delta.x * pan_scale
+	global_position.z -= center_delta.y * pan_scale
 
 func _on_touch_look(delta: Vector2) -> void:
 	if _game_active:
