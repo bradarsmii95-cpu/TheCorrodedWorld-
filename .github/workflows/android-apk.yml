@@ -8,7 +8,8 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - "tools/city_geometry_audit.py"
+      - "tools/city_runtime_audit.gd"
+      - ".github/workflows/city-geometry-audit.yml"
       - ".github/workflows/city-geometry-audit.yml"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
