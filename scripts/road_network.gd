@@ -1,8 +1,8 @@
 extends RefCounted
-## Procedural citywide road plan.
-## No aerial-photo coordinates or traced reference-image markings are used.
-## The same global road rules are evaluated in every 200 m streaming region,
-## so roads remain continuous across region boundaries throughout the 20 x 20 km map.
+## Concentric procedural road plan for the 20 x 20 km city.
+## The metropolis is centered at world origin; street blocks gradually widen
+## toward the outskirts. Geometry is generated from global coordinates so
+## streamed 200 m regions meet without seams.
 
 const TILE := 200.0
 const HALF := TILE * 0.5
@@ -11,9 +11,10 @@ const ASPHALT := Color(0.115, 0.12, 0.112)
 const ARTERIAL := Color(0.085, 0.09, 0.083)
 const COLLECTOR := Color(0.10, 0.105, 0.097)
 const GRID_ANGLE := 0.035
-const GRID_SPACING := 400.0
-const RING_RADII := [2800.0, 5600.0, 8400.0]
-const RING_SEGMENTS := 128
+const DISTRICT_RADII := [2400.0, 4800.0, 7200.0, 10000.0]
+const GRID_SPACINGS := [190.0, 220.0, 230.0, 260.0]
+const RING_RADII := [2400.0, 4800.0, 7200.0]
+const RING_SEGMENTS := 192
 const RADIAL_ROUTES := 8
 
 static func build(region: Node3D, coordinate: Vector2i) -> void:
@@ -24,8 +25,6 @@ static func build(region: Node3D, coordinate: Vector2i) -> void:
 	_build_radial_roads(region, rect)
 
 static func _build_city_grid(parent: Node3D, rect: Rect2) -> void:
-	# Two continuous, slightly rotated street-grid directions cover the full map.
-	# Every fifth street is a major arterial; every second is a collector.
 	var direction_a := Vector2(cos(GRID_ANGLE), sin(GRID_ANGLE))
 	var direction_b := Vector2(-sin(GRID_ANGLE), cos(GRID_ANGLE))
 	_build_grid_family(parent, rect, direction_a, direction_b)
@@ -33,20 +32,28 @@ static func _build_city_grid(parent: Node3D, rect: Rect2) -> void:
 
 static func _build_grid_family(parent: Node3D, rect: Rect2, direction: Vector2, normal: Vector2) -> void:
 	var map_radius := 15000.0
-	var count := ceili(map_radius / GRID_SPACING) + 1
-	for index in range(-count, count + 1):
-		var offset := float(index) * GRID_SPACING
-		var line_center := normal * offset
-		var start := line_center - direction * map_radius
-		var finish := line_center + direction * map_radius
-		var width := 22.0 if posmod(index, 5) == 0 else (12.0 if posmod(index, 2) == 0 else 6.0)
-		var material := ARTERIAL if width > 20.0 else (COLLECTOR if width > 10.0 else ASPHALT)
-		_add_clipped_road(parent, rect, start, finish, width, material)
+	for band in range(DISTRICT_RADII.size()):
+		var inner_radius: float = 0.0 if band == 0 else DISTRICT_RADII[band - 1]
+		var outer_radius: float = DISTRICT_RADII[band]
+		var spacing: float = GRID_SPACINGS[band]
+		var count := ceili(outer_radius / spacing)
+		for index in range(-count, count + 1):
+			var offset := float(index) * spacing
+			if absf(offset) <= inner_radius + 0.01:
+				continue
+			if absf(offset) > outer_radius + 0.01:
+				continue
+			var line_center := normal * offset
+			var start := line_center - direction * map_radius
+			var finish := line_center + direction * map_radius
+			var width := 28.0 if posmod(index, 5) == 0 else (19.0 if posmod(index, 2) == 0 else (8.0 if band < 3 else 6.0))
+			var material := ARTERIAL if width >= 28.0 else (COLLECTOR if width >= 19.0 else ASPHALT)
+			_add_clipped_road(parent, rect, start, finish, width, material)
 
 static func _build_ring_roads(parent: Node3D, rect: Rect2) -> void:
 	for ring_index in range(RING_RADII.size()):
 		var radius: float = RING_RADII[ring_index]
-		var width := 18.0 if ring_index == 0 else (15.0 if ring_index == 1 else 12.0)
+		var width := 28.0 if ring_index == 0 else 19.0
 		for segment in range(RING_SEGMENTS):
 			var angle_a := TAU * float(segment) / float(RING_SEGMENTS)
 			var angle_b := TAU * float(segment + 1) / float(RING_SEGMENTS)
@@ -59,7 +66,7 @@ static func _build_radial_roads(parent: Node3D, rect: Rect2) -> void:
 	for route in range(RADIAL_ROUTES):
 		var angle := TAU * float(route) / float(RADIAL_ROUTES) + GRID_ANGLE * 0.5
 		var direction := Vector2(cos(angle), sin(angle))
-		_add_clipped_road(parent, rect, Vector2.ZERO, direction * reach, 20.0, ARTERIAL)
+		_add_clipped_road(parent, rect, Vector2.ZERO, direction * reach, 28.0, ARTERIAL)
 
 static func _add_clipped_road(parent: Node3D, rect: Rect2, a: Vector2, b: Vector2, width: float, color: Color) -> void:
 	var clipped := _clip_segment(a, b, rect)
@@ -75,8 +82,6 @@ static func _add_clipped_road(parent: Node3D, rect: Rect2, a: Vector2, b: Vector
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, 0.045, length + 0.8)
 	mesh_instance.mesh = mesh
-	# Road coordinates are clipped in global map space, but this mesh is a child
-	# of the region node. Convert the midpoint back to region-local coordinates.
 	mesh_instance.position = Vector3(
 		(start.x + finish.x) * 0.5 - parent.position.x,
 		ROAD_Y,
