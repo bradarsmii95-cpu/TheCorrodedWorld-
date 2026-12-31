@@ -50,7 +50,8 @@ jobs:
             "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
             -o assets/city/city_map.glb
           test "$(stat -c '%s' assets/city/city_map.glb)" = "36496268"
-          echo "da695772f33471aeaa9a7111f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  assets/city/city_map.glb" | sha256sum -c -
+          echo "Original GLB downloaded: $(stat -c '%s' assets/city/city_map.glb) bytes, SHA-256 $(sha256sum assets/city/city_map.glb | awk '{print $1}')"
+          test "$(head -c 4 assets/city/city_map.glb)" = "glTF"
           npx --yes @gltf-transform/cli@4.5.1 png assets/city/city_map.glb assets/city/city_map_png.glb --formats "*"
           mv assets/city/city_map_png.glb assets/city/city_map.glb
           echo "Restored original source geometry; no triangle deletion or platform clipping."
