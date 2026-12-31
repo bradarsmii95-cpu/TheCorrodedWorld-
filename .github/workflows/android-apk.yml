@@ -10,7 +10,6 @@ on:
     paths-ignore:
       - "tools/city_runtime_audit.gd"
       - "tools/city_geometry_clean.gd"
-      - "tools/city_geometry_audit.py"
       - ".github/workflows/city-geometry-audit.yml"
       - ".github/workflows/city-geometry-audit.yml"
       - ".github/workflows/android-apk.yml"
@@ -39,11 +38,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22 for glTF texture conversion
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Install download utility
         run: |
           apt-get update
@@ -54,14 +48,12 @@ jobs:
           set -eu
           mkdir -p assets/city
           curl -fL --retry 3 --retry-delay 2 \
-            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-inbox/a9d2729479a14bd4b4847f0cd8c85fd7.glb" \
+            "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-cleaned/city_map_clean.glb" \
             -o assets/city/city_map.glb
-          test "$(stat -c '%s' assets/city/city_map.glb)" = "36496268"
-          echo "da695772f33471aeaa9a7119f9ef3fc5a27f3e5466f4aa5c6e0bc639282de17b  assets/city/city_map.glb" | sha256sum -c -
-          npx --yes @gltf-transform/cli@4.5.1 png assets/city/city_map.glb assets/city/city_map_png.glb --formats "*"
-          mv assets/city/city_map_png.glb assets/city/city_map.glb
+          test "$(stat -c '%s' assets/city/city_map.glb)" = "82505380"
+          echo "0ca2c13a40f2f5311850c43b3e9209011f639f55f4a75c26a6d72ce16878d530  assets/city/city_map.glb" | sha256sum -c -
           test -s assets/city/city_map.glb
-          echo "Converted embedded WebP textures to Godot-compatible PNG."
+          echo "Downloaded verified, Godot-exported cleaned city GLB with embedded textures."
 
       - name: Install Android build dependencies
         run: |
@@ -120,14 +112,16 @@ jobs:
           set -eu
           godot --headless --path . --quit-after 5 2>&1 | tee build/world-smoke-test.log
           grep -q "tallest building=" build/world-smoke-test.log
-          grep -Eq "building ground Y=-179\\.[0-9]+" build/world-smoke-test.log
+          grep -Eq "building ground Y=-180\\.0" build/world-smoke-test.log
           grep -Eq "forced city drop=180\\.0m" build/world-smoke-test.log
           grep -Eq "static collision bodies=[1-9][0-9]*, meshes skipped=0" build/world-smoke-test.log
           grep -q "root axis correction Z=0deg (Godot GLTF basis)" build/world-smoke-test.log
           grep -q "tallest building=0.80" build/world-smoke-test.log
-          grep -Eq "city bounds=\\([0-9.]+, 38[0-9]\\.[0-9]+," build/world-smoke-test.log
+          grep -Eq "city bounds=\\([0-9.]+, 14[0-9]\\.[0-9]+," build/world-smoke-test.log
           ! grep -q "building ground alignment failed" build/world-smoke-test.log
-          grep -Eq "city lowest geometry Y=-179\\.[0-9]+" build/world-smoke-test.log
+          LOWEST_CITY_Y="$(sed -n 's/.*city lowest geometry Y=\\([-0-9.]*\\).*/\\1/p' build/world-smoke-test.log | tail -1)"
+          test -n "$LOWEST_CITY_Y"
+          awk -v y="$LOWEST_CITY_Y" 'BEGIN { if (y < -0.05 || y > 0.05) exit 1 }'
           ! grep -q "mimetype: image/webp" build/world-smoke-test.log
 
       - name: Export signed Release APK and verify it
