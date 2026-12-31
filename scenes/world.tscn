@@ -10,7 +10,7 @@
 [ext_resource type="Script" path="res://scripts/game_flow.gd" id="8_game_flow"]
 [ext_resource type="Script" path="res://scripts/city_map_alignment.gd" id="10_map_alignment"]
 [ext_resource type="Script" path="res://scripts/day_night_controller.gd" id="11_day_night"]
-[ext_resource type="PackedScene" path="res://assets/city/city_map.glb" id="9_city_map"]
+[ext_resource type="PackedScene" path="res://assets/city/city_map_cleaned.scn" id="9_city_map"]
 
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 1
