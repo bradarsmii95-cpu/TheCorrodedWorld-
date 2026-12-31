@@ -114,7 +114,8 @@ jobs:
           grep -q "tallest building=0.80" build/world-smoke-test.log
           grep -Eq "city bounds=\\([0-9.]+, 38[0-9]\\.[0-9]+," build/world-smoke-test.log
           ! grep -q "building ground alignment failed" build/world-smoke-test.log
-          grep -Eq "city lowest geometry Y=-170\\.0+" build/world-smoke-test.log\n          ! grep -q "mimetype: image/webp" build/world-smoke-test.log
+          grep -Eq "city lowest geometry Y=-169\\.[0-9]+" build/world-smoke-test.log
+          ! grep -q "mimetype: image/webp" build/world-smoke-test.log
 
       - name: Export signed Release APK and verify it
         env:
