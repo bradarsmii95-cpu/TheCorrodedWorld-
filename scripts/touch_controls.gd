@@ -6,6 +6,8 @@ extends Control
 # Authenticated release metadata request; no external CLI dependency.
 
 signal look_delta(delta: Vector2)
+signal map_mode_toggled(enabled: bool)
+signal map_gesture(distance_delta: float, center_delta: Vector2)
 signal game_started
 signal respawn_requested
 signal jump_requested
@@ -47,6 +49,11 @@ var _latest_apk_url := ""
 var _latest_version := ""
 var _game_active := false
 var _jump_button: Button
+var _map_mode_button: Button
+var _map_mode := false
+var _map_touch_positions: Dictionary = {}
+var _map_last_distance := 0.0
+var _map_last_center := Vector2.ZERO
 var _flight_down_button: Button
 var _flight_mode := false
 var _run_mode := false
@@ -315,6 +322,23 @@ func _build_action_buttons() -> void:
 	_flight_down_button.button_up.connect(func(): flight_vertical_changed.emit(0.0))
 	add_child(_flight_down_button)
 
+	_map_mode_button = Button.new()
+	_map_mode_button.name = "MapOverviewButton"
+	_map_mode_button.text = "ОБЗОР КАРТЫ"
+	_map_mode_button.anchor_left = 0.5
+	_map_mode_button.anchor_right = 0.5
+	_map_mode_button.anchor_top = 1.0
+	_map_mode_button.anchor_bottom = 1.0
+	_map_mode_button.offset_left = -104.0
+	_map_mode_button.offset_right = 104.0
+	_map_mode_button.offset_top = -76.0
+	_map_mode_button.offset_bottom = -22.0
+	_map_mode_button.z_index = 18
+	_map_mode_button.visible = false
+	_style_button(_map_mode_button, 15)
+	_map_mode_button.pressed.connect(_toggle_map_mode)
+	add_child(_map_mode_button)
+
 func _on_jump_button_down() -> void:
 	if _flight_mode:
 		flight_vertical_changed.emit(1.0)
@@ -387,7 +411,8 @@ func _build_update_request() -> void:
 func _show_menu(show: bool) -> void:
 	_menu_overlay.visible = show
 	_menu_button.visible = _game_active
-	_jump_button.visible = _game_active and not show
+	_jump_button.visible = _game_active and not show and not _map_mode
+	_map_mode_button.visible = _game_active and not show
 	if not _game_active or show:
 		flight_vertical_changed.emit(0.0)
 	_flight_down_button.visible = _game_active and not show and _flight_mode
@@ -401,12 +426,26 @@ func _show_menu(show: bool) -> void:
 			_update_action_button_labels()
 		_movement_touch = -1
 		_look_touch = -1
+		_map_touch_positions.clear()
 	queue_redraw()
 
 func _toggle_menu() -> void:
 	if not _game_active:
 		return
 	_show_menu(not _menu_overlay.visible)
+
+
+func _toggle_map_mode() -> void:
+	_map_mode = not _map_mode
+	_map_mode_button.text = "ВЕРНУТЬСЯ В ИГРУ" if _map_mode else "ОБЗОР КАРТЫ"
+	_jump_button.visible = _game_active and not _menu_overlay.visible and not _map_mode
+	_flight_down_button.visible = _game_active and not _menu_overlay.visible and _flight_mode and not _map_mode
+	_movement_touch = -1
+	_look_touch = -1
+	movement = Vector2.ZERO
+	_map_touch_positions.clear()
+	map_mode_toggled.emit(_map_mode)
+	queue_redraw()
 
 func _on_continue_pressed() -> void:
 	if not _game_active:
@@ -687,6 +726,9 @@ func _finish_download_error(message: String) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if not _game_active or _menu_overlay.visible:
 		return
+	if _map_mode:
+		_handle_map_gesture(event)
+		return
 	var center := Vector2(size.x * joystick_anchor.x, size.y * joystick_anchor.y)
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -712,6 +754,28 @@ func _gui_input(event: InputEvent) -> void:
 			var delta: Vector2 = event.position - _look_last_position
 			_look_last_position = event.position
 			look_delta.emit(delta)
+
+
+func _handle_map_gesture(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_map_touch_positions[event.index] = event.position
+		else:
+			_map_touch_positions.erase(event.index)
+			_map_last_distance = 0.0
+	elif event is InputEventScreenDrag and _map_touch_positions.has(event.index):
+		_map_touch_positions[event.index] = event.position
+	if _map_touch_positions.size() < 2:
+		return
+	var points: Array = _map_touch_positions.values()
+	var first: Vector2 = points[0]
+	var second: Vector2 = points[1]
+	var distance := first.distance_to(second)
+	var center := (first + second) * 0.5
+	if _map_last_distance > 0.0:
+		map_gesture.emit(distance - _map_last_distance, center - _map_last_center)
+	_map_last_distance = distance
+	_map_last_center = center
 
 func _update_movement(position: Vector2, center: Vector2) -> void:
 	movement = ((position - center) / joystick_radius).limit_length(1.0)
