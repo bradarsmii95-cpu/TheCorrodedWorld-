@@ -1,6 +1,8 @@
 class_name TouchControls
 extends Control
 
+# 0.1.26: city geometry sliver cleanup build.
+
 signal look_delta(delta: Vector2)
 signal game_started
 signal respawn_requested
