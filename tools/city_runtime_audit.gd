@@ -1,6 +1,6 @@
 extends SceneTree
 const GLB_PATH := "res://assets/city/city_map.glb"
-const OUTPUT := "user://city-runtime-audit.json"
+const OUTPUT := "res://city-runtime-audit.json"
 const TARGET_HEIGHT := 326.0
 const FORCED_DROP := 180.0
 func _initialize() -> void:
