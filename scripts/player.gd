@@ -137,15 +137,17 @@ func set_map_mode(enabled: bool) -> void:
 		camera_pivot.rotation = _saved_camera_pivot_rotation
 		$CameraPivot/Camera3D.position = _saved_camera_position
 
-func apply_map_gesture(distance_delta: float, center_delta: Vector2) -> void:
+func apply_map_gesture(distance_delta: float, center_delta: Vector2, rotation_delta: float) -> void:
 	if not _map_mode:
 		return
-	# Fingers spreading apart zooms in; bringing them together zooms out.
+	# Pinch zoom, one-finger pan, and two-finger twist rotate the map.
 	_map_height = clampf(_map_height - distance_delta * 0.12, 12.0, 1200.0)
 	camera_pivot.position.y = _map_height
+	camera_pivot.rotation.y += rotation_delta
 	var pan_scale := _map_height * 0.0025
-	global_position.x -= center_delta.x * pan_scale
-	global_position.z -= center_delta.y * pan_scale
+	var rotated_pan := center_delta.rotated(-camera_pivot.rotation.y)
+	global_position.x -= rotated_pan.x * pan_scale
+	global_position.z -= rotated_pan.y * pan_scale
 
 func _on_touch_look(delta: Vector2) -> void:
 	if _game_active:
