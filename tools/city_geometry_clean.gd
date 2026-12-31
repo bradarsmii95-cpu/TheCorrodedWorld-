@@ -301,9 +301,9 @@ func _append_vertex_ref(destination: Array, source: Array, ref: Dictionary) -> v
 				var normal: Vector3 = (src[ia] as Vector3).lerp(src[ib] as Vector3, t).normalized()
 				dst.append(normal)
 			Mesh.ARRAY_TANGENT, Mesh.ARRAY_WEIGHTS:
-				var stride := 4 if channel == Mesh.ARRAY_TANGENT else max(1, int(src.size() / source[Mesh.ARRAY_VERTEX].size()))
-				var base_a := ia * stride
-				var base_b := ib * stride
+				var stride: int = 4 if channel == Mesh.ARRAY_TANGENT else maxi(1, int(src.size() / source[Mesh.ARRAY_VERTEX].size()))
+				var base_a: int = ia * stride
+				var base_b: int = ib * stride
 				if channel == Mesh.ARRAY_TANGENT:
 					var ta := Vector3(src[base_a],src[base_a+1],src[base_a+2])
 					var tb := Vector3(src[base_b],src[base_b+1],src[base_b+2])
@@ -323,7 +323,7 @@ func _append_vertex_ref(destination: Array, source: Array, ref: Dictionary) -> v
 			Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2:
 				dst.append((src[ia] as Vector2).lerp(src[ib] as Vector2,t))
 			Mesh.ARRAY_BONES:
-				var stride := max(1, int(src.size() / source[Mesh.ARRAY_VERTEX].size()))
+				var stride: int = maxi(1, int(src.size() / source[Mesh.ARRAY_VERTEX].size()))
 				for j in range(stride):
 					dst.append(src[ia*stride+j] if t < 0.5 else src[ib*stride+j])
 			_:
