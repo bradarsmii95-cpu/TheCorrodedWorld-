@@ -41,7 +41,7 @@ The original city GLB is preserved unchanged. Geometry inventory and alignment d
 
 ## Interim city cleanup 0.1.25
 
-The interim city asset is generated and clipped by Godot 4.8/GDScript against the exact runtime platform plane. The original source GLB remains unchanged.
+The interim city asset is generated and clipped by Godot 4.8/GDScript against the exact runtime platform plane, then bundled as a native Godot PackedScene so a second GLTF import cannot undo the cut. The original source GLB remains unchanged.
 
 - 105 source building groups inspected; 98 mesh instances retain visible geometry above the platform.
 - 70,616 triangles were fully removed below the cut; clipped boundary triangles were rebuilt with interpolated vertex attributes.
