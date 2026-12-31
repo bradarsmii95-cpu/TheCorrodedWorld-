@@ -15,6 +15,8 @@ func _ready() -> void:
 	touch_controls.jump_requested.connect(player.jump)
 	touch_controls.flight_toggled.connect(player.set_flight_mode)
 	touch_controls.flight_vertical_changed.connect(player.set_flight_vertical_input)
+	touch_controls.map_mode_toggled.connect(player.set_map_mode)
+	touch_controls.map_gesture.connect(player.apply_map_gesture)
 
 func _on_game_started() -> void:
 	player.set_game_active(true)
