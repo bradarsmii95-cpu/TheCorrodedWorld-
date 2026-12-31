@@ -2,6 +2,7 @@ class_name TouchControls
 extends Control
 
 # 0.1.26: city geometry sliver cleanup build.
+# Release asset metadata lookup uses the canonical repository owner.
 
 signal look_delta(delta: Vector2)
 signal game_started
