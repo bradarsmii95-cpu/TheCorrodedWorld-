@@ -11,7 +11,7 @@ signal run_mode_changed(enabled: bool)
 signal day_night_changed(hour: float)
 signal look_sensitivity_changed(value: float)
 
-const CURRENT_VERSION := "0.1.25"
+const CURRENT_VERSION := "0.1.26"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
