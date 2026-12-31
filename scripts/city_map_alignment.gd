@@ -7,6 +7,8 @@ const FORCED_CITY_DROP_METERS := 180.0
 # the remaining upper geometry to be rescaled or shifted back underground.
 const SOURCE_BUILDING_GROUND_Y := -0.976330697536469
 const SOURCE_TALLEST_BUILDING_HEIGHT := 0.800060033798218
+const SOURCE_CITY_CENTER_X := 0.5016295
+const SOURCE_CITY_CENTER_Z := -0.499569
 ## Fits the imported city to the real world scale and seats it on the permanent region platform.
 
 @export var map_path: NodePath = NodePath("../CityMap")
@@ -47,7 +49,7 @@ func _align_city_map() -> void:
 
 	var scale_factor := target_tallest_building_height / tallest_building_height
 	var target := WorldLayout.region_origin(target_region)
-	var local_center := local_bounds.get_center()
+	var local_center := Vector3(SOURCE_CITY_CENTER_X, 0.0, SOURCE_CITY_CENTER_Z)
 	city_map.scale = Vector3.ONE * scale_factor
 	# The imported GLB contains geometry below street/building level. Its global
 	# AABB minimum is not the playable ground plane. Anchor the lowest BuildingMesh
