@@ -17,9 +17,9 @@ func _align_city_map() -> void:
 		push_error("CityMapAlignment: imported city map node is missing.")
 		return
 
-	# The source GLB stores its building-up axis along local -X after its per-mesh
-	# 90-degree Z rotations. Rotate the complete imported city back so vertical is +Y.
-	city_map.rotation = Vector3(0.0, 0.0, deg_to_rad(90.0))
+	# Godot's GLTF importer already converts the source scene to Godot's Y-up basis.
+	# Do not rotate the imported root: that turns the city onto its side.
+	city_map.rotation = Vector3.ZERO
 	var local_bounds := _collect_root_local_bounds(city_map)
 	var building_bounds := _collect_building_bounds(city_map)
 	if not local_bounds.has_volume() or local_bounds.size.y <= 0.001:
@@ -81,7 +81,7 @@ func _align_city_map() -> void:
 		", building ground Y=", final_building_ground_y,
 		", city bounds=", final_bounds.size,
 		", platform top Y=", WorldLayout.PLATFORM_TOP_Y,
-		", root axis correction Z=+90deg",
+		", root axis correction Z=0deg (Godot GLTF basis)",
 		", city lowest geometry Y=", final_bounds.position.y,
 		", region center=", target
 	)
@@ -100,10 +100,8 @@ func _transform_to_root_local(node: Node3D, root: Node3D) -> Transform3D:
 	return relative
 
 func _city_axis_correction() -> Transform3D:
-	return Transform3D(
-		Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(90.0)),
-		Vector3.ZERO
-	)
+	# Keep bounds in the same imported-root coordinate system as the visible meshes.
+	return Transform3D.IDENTITY
 
 func _collect_root_local_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
