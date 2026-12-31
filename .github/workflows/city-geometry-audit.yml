@@ -7,6 +7,7 @@ on:
       - ".github/workflows/city-geometry-audit.yml"
       - "tools/city_runtime_audit.gd"
       - "tools/city_geometry_clean.gd"
+      - "tools/city_triangle_anomaly_audit.gd"
   workflow_dispatch:
 
 permissions:
@@ -42,6 +43,8 @@ jobs:
           timeout 300s godot --headless --editor --import --path . --quit
       - name: Audit actual Godot-imported building bounds and transforms
         run: godot --headless --path . --script res://tools/city_runtime_audit.gd
+      - name: Audit exact source triangles for stretched geometry and outliers
+        run: godot --headless --path . --script res://tools/city_triangle_anomaly_audit.gd
       - name: Clip all city mesh triangles against the runtime platform plane
         run: godot --headless --path . --script res://tools/city_geometry_clean.gd
       - name: Publish verified cleaned city map as a separate release asset
@@ -79,5 +82,6 @@ jobs:
           path: |
             city-runtime-audit.json
             city_map_cleaned.scn
+            city-triangle-anomalies.json
           if-no-files-found: warn
           retention-days: 30
