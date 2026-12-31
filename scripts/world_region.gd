@@ -5,6 +5,7 @@ extends Node3D
 const REGION_FLOOR_SIZE: float = 200.0
 const FLOOR_THICKNESS: float = 0.2
 const RegionStateStore = preload("res://scripts/region_state_store.gd")
+const RoadNetwork = preload("res://scripts/road_network.gd")
 
 var region_coordinate: Vector2i = Vector2i.ZERO
 var district_coordinate: Vector2i = Vector2i.ZERO
@@ -32,6 +33,7 @@ func save_region_state() -> bool:
 
 func _ready() -> void:
 	_create_region_floor()
+	RoadNetwork.build(self, region_coordinate)
 
 func _create_region_floor() -> void:
 	var material := StandardMaterial3D.new()
