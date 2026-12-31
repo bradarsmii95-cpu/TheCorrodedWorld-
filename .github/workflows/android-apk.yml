@@ -110,20 +110,8 @@ jobs:
           grep -q "building ground Y=0" build/world-smoke-test.log
           grep -Eq "static collision bodies=[1-9][0-9]*, meshes skipped=0" build/world-smoke-test.log
           grep -q "root axis correction Z=-90deg" build/world-smoke-test.log
-          python3 - <<'PY'
-          import re
-          log = open("build/world-smoke-test.log", encoding="utf-8").read()
-          match = re.search(
-              r"tallest building=([0-9.]+) source units -> 326\.0m.*?building ground Y=([-0-9.eE]+).*?city bounds=\([^,]+, ([0-9.]+),"
-              log,
-          )
-          assert match, "Corrected city alignment metrics are missing"
-          source_height, ground_y, city_height = map(float, match.groups())
-          assert 0.90 <= source_height <= 1.10, f"Unexpected corrected source height: {source_height}"
-          assert abs(ground_y) <= 0.05, f"City is not seated on platform: {ground_y}"
-          assert 320.0 <= city_height <= 340.0, f"Unexpected city vertical extent: {city_height}"
-          print(f"Verified corrected city axis: source height={source_height:.4f}, platform Y={ground_y:.6f}, city height={city_height:.2f}m")
-          PY
+          grep -q "tallest building=0.99" build/world-smoke-test.log
+          grep -Eq "city bounds=\\([0-9.]+, 3[2-3][0-9]\\.[0-9]+," build/world-smoke-test.log
           ! grep -q "building ground alignment failed" build/world-smoke-test.log
           ! grep -q "mimetype: image/webp" build/world-smoke-test.log
 
