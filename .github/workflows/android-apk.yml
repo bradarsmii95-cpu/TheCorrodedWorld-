@@ -53,7 +53,7 @@ jobs:
             "https://github.com/bradarsmii95-cpu/TheCorrodedWorld-/releases/download/city-map-cleaned/city_map_cleaned.scn" \
             -o assets/city/city_map_cleaned.scn
           test -s assets/city/city_map_cleaned.scn
-          RELEASE_JSON="$(gh api repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/city-map-cleaned)"
+          RELEASE_JSON="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/city-map-cleaned")"
           ASSET_JSON="$(printf '%s' "$RELEASE_JSON" | jq -c '.assets[] | select(.name == "city_map_cleaned.scn")')"
           test -n "$ASSET_JSON"
           EXPECTED_SIZE="$(printf '%s' "$ASSET_JSON" | jq -r '.size')"
