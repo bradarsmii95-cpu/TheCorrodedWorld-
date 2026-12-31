@@ -107,8 +107,9 @@ jobs:
           set -eu
           godot --headless --path . --quit-after 5 2>&1 | tee build/world-smoke-test.log
           grep -q "tallest building=" build/world-smoke-test.log
-          grep -q "static collision bodies=" build/world-smoke-test.log
-          grep -q "city bottom Y=0" build/world-smoke-test.log
+          grep -q "building ground Y=0" build/world-smoke-test.log
+          grep -Eq "static collision bodies=[1-9][0-9]*, meshes skipped=0" build/world-smoke-test.log
+          ! grep -q "building ground alignment failed" build/world-smoke-test.log
           ! grep -q "mimetype: image/webp" build/world-smoke-test.log
 
       - name: Export signed Release APK and verify it
