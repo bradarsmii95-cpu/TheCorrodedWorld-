@@ -12,6 +12,7 @@ var total_removed_triangles := 0
 var changed_meshes := 0
 var preserved_material_slots := 0
 var retained_texture_slots := 0
+var texture_cache: Dictionary = {}
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -138,11 +139,12 @@ func _run() -> void:
 					generated_indices.append(vertex_index)
 				out_arrays[Mesh.ARRAY_INDEX] = generated_indices
 				rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
-				var material := source.surface_get_material(surface)
-				if material != null:
-					rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, material)
+				var source_material := source.surface_get_material(surface)
+				if source_material != null:
+					var local_material := _localize_material(source_material)
+					rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, local_material)
 					preserved_material_slots += 1
-					retained_texture_slots += _material_texture_count(material)
+					retained_texture_slots += _material_texture_count(local_material)
 				total_output_triangles += out_triangles
 			else:
 				mesh_changed = true
@@ -157,6 +159,8 @@ func _run() -> void:
 			mi.mesh = rebuilt
 			if mesh_changed:
 				changed_meshes += 1
+	if mi.material_override != null:
+		mi.material_override = _localize_material(mi.material_override)
 	print("CLEAN: input_triangles=", total_input_triangles,
 		" output_triangles=", total_output_triangles,
 		" removed_triangles=", total_removed_triangles,
@@ -351,3 +355,25 @@ func _material_texture_count(material: Material) -> int:
 		if property_name.ends_with("_texture") and material.get(property_name) is Texture2D:
 			count += 1
 	return count
+
+func _localize_material(source_material: Material) -> Material:
+	var local_material := source_material.duplicate(false) as Material
+	for property in local_material.get_property_list():
+		var property_name := str(property.get("name", ""))
+		if not property_name.ends_with("_texture"):
+			continue
+		var source_texture := local_material.get(property_name) as Texture2D
+		if source_texture == null:
+			continue
+		var texture_id := source_texture.get_instance_id()
+		if texture_cache.has(texture_id):
+			local_material.set(property_name, texture_cache[texture_id])
+			continue
+		var image := source_texture.get_image()
+		if image == null:
+			continue
+		var local_texture := ImageTexture.create_from_image(image)
+		local_texture.resource_name = source_texture.resource_name
+		texture_cache[texture_id] = local_texture
+		local_material.set(property_name, local_texture)
+	return local_material
