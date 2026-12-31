@@ -39,7 +39,7 @@ jobs:
           npx --yes @gltf-transform/cli@4.5.1 png assets/city/city_map.glb assets/city/city_map_png.glb --formats "*"
           mv assets/city/city_map_png.glb assets/city/city_map.glb
           cp assets/city/city_map.glb city_map.glb
-          godot --headless --editor --path . --quit
+          godot --headless --path . --import
       - name: Audit actual Godot-imported building bounds and transforms
         run: godot --headless --path . --script res://tools/city_runtime_audit.gd
       - name: Clip all city mesh triangles against the runtime platform plane
