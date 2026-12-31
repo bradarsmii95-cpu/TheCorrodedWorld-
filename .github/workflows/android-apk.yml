@@ -215,15 +215,12 @@ jobs:
             --data-binary @"$APK" \
             "https://uploads.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/$RELEASE_ID/assets?name=TheCorrodedWorld-release.apk" >/dev/null
 
-          curl -fsSL --retry 3 --retry-delay 2 -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-
           VERIFIED=0
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
             RELEASE_ASSETS="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$API/releases/$RELEASE_ID/assets")"
+            if printf '%s' "$RELEASE_ASSETS" | jq -e --arg apk_digest "sha256:$APK_SHA256" --argjson apk_size "$APK_SIZE" '
               length == 1 and
-              ([.[] | select(.name == "TheCorrodedWorld-release.apk" and .size == $apk_size and .digest == $apk_digest)] | length) == 1 and
+              ([.[] | select(.name == "TheCorrodedWorld-release.apk" and .size == $apk_size and .digest == $apk_digest)] | length) == 1
             ' >/dev/null; then
               VERIFIED=1
               break
@@ -231,7 +228,7 @@ jobs:
             sleep 3
           done
           if [ "$VERIFIED" -ne 1 ]; then
-            echo "Published APK asset do not match the files built by this workflow."
+            echo "Published APK asset does not match the file built by this workflow."
             printf '%s' "$RELEASE_ASSETS" | jq .
             exit 1
           fi
