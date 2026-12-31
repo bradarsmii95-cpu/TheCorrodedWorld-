@@ -97,11 +97,13 @@ func _transform_to_root_local(node: Node3D, root: Node3D) -> Transform3D:
 		if current is Node3D:
 			relative = (current as Node3D).transform * relative
 		current = current.get_parent()
-	var source_axis_correction := Transform3D(
+	return relative
+
+func _city_axis_correction() -> Transform3D:
+	return Transform3D(
 		Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(-90.0)),
 		Vector3.ZERO
 	)
-	return source_axis_correction * relative
 
 func _collect_root_local_bounds(root: Node3D) -> AABB:
 	var combined := AABB()
@@ -115,7 +117,7 @@ func _collect_root_local_bounds(root: Node3D) -> AABB:
 			var mesh_node := node as MeshInstance3D
 			if mesh_node.mesh == null:
 				continue
-			var relative := _transform_to_root_local(mesh_node, root)
+			var relative := _city_axis_correction() * _transform_to_root_local(mesh_node, root)
 			var bounds: AABB = mesh_node.mesh.get_aabb() * relative
 			combined = bounds if not found else combined.merge(bounds)
 			found = true
@@ -139,7 +141,8 @@ func _collect_building_bounds(root: Node3D) -> Dictionary:
 			building = building.get_parent()
 		if building == null or building == root:
 			continue
-		var bounds: AABB = mesh_node.mesh.get_aabb() * _transform_to_root_local(mesh_node, root)
+		var corrected_relative := _city_axis_correction() * _transform_to_root_local(mesh_node, root)
+		var bounds: AABB = mesh_node.mesh.get_aabb() * corrected_relative
 		if building_bounds.has(building):
 			building_bounds[building] = (building_bounds[building] as AABB).merge(bounds)
 		else:
