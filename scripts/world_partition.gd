@@ -49,7 +49,7 @@ func _create_continuous_world_ground() -> void:
 	material.albedo_color = Color(0.20, 0.21, 0.19)
 	material.roughness = 1.0
 	visual.material_override = material
-	visual.position.y = 0.002
+	visual.position.y = -0.002
 	add_child(visual)
 
 func start_world() -> void:
