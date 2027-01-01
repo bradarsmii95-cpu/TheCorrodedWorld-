@@ -128,7 +128,9 @@ func _physics_process(delta: float) -> void:
 	_update_body_facing(move_direction, delta)
 
 func _process(delta: float) -> void:
-	if not _game_active or _map_mode or _flight_mode:
+	if _map_mode:
+		return
+	if not _game_active or _flight_mode:
 		camera.position = _camera_base_position
 		return
 	var horizontal_velocity := Vector2(velocity.x, velocity.z).length()
