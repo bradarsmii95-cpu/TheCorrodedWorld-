@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <filter id="aggregate" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="4" seed="37" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="
+        0.19 0 0 0 0.045
+        0 0.19 0 0 0.050
+        0 0 0.18 0 0.052
+        0 0 0 1 0"/>
+    </filter>
+    <pattern id="grit" width="37" height="41" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="8" r="1.8" fill="#77766e" opacity=".34"/>
+      <circle cx="17" cy="5" r="1.1" fill="#aaa397" opacity=".25"/>
+      <circle cx="29" cy="17" r="2.1" fill="#171918" opacity=".6"/>
+      <circle cx="10" cy="28" r="1.4" fill="#c0b5a1" opacity=".18"/>
+      <circle cx="32" cy="36" r="1.3" fill="#9b968b" opacity=".28"/>
+      <circle cx="21" cy="25" r=".9" fill="#090b0b" opacity=".65"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="#30312f"/>
+  <rect width="512" height="512" filter="url(#aggregate)" opacity=".92"/>
+  <rect width="512" height="512" fill="url(#grit)" opacity=".85"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#0d100f" stroke-width="3.2" opacity=".82">
+      <path d="M24 62l18 13-7 19 22 17-8 22 17 15"/>
+      <path d="M42 75l-17 8-9 22"/>
+      <path d="M184 18l-11 24 13 17-7 23 19 17-5 25"/>
+      <path d="M179 43l-21 7-11 18"/>
+      <path d="M330 58l-15 18 7 19-21 17 6 22-18 17"/>
+      <path d="M322 94l22 5 11 19"/>
+      <path d="M462 18l-16 20 9 22-18 17 6 25-17 15"/>
+      <path d="M60 282l17 15-6 22 21 15-5 24 16 17"/>
+      <path d="M74 302l-20 8-11 17"/>
+      <path d="M246 211l-16 20 8 21-19 18 7 22-15 18"/>
+      <path d="M232 231l-20 3-13 15"/>
+      <path d="M392 265l-17 17 8 20-20 17 5 23-18 16"/>
+      <path d="M376 286l-20 4-12 17"/>
+      <path d="M125 430l-13 20 9 18-17 19"/>
+      <path d="M294 405l-15 19 8 20-18 18 4 22"/>
+      <path d="M472 391l-17 18 7 20-18 19"/>
+    </g>
+    <g stroke="#77766d" stroke-width="1" opacity=".48">
+      <path d="M24 62l18 13-7 19 22 17-8 22 17 15"/>
+      <path d="M184 18l-11 24 13 17-7 23 19 17-5 25"/>
+      <path d="M330 58l-15 18 7 19-21 17 6 22-18 17"/>
+      <path d="M60 282l17 15-6 22 21 15-5 24 16 17"/>
+      <path d="M246 211l-16 20 8 21-19 18 7 22-15 18"/>
+      <path d="M392 265l-17 17 8 20-20 17 5 23-18 16"/>
+    </g>
+  </g>
+  <g fill="#b0a58e" opacity=".12">
+    <path d="M95 155l18-9 23 8-7 19-25 7z"/>
+    <path d="M275 105l23-8 18 12-10 22-27-4z"/>
+    <path d="M410 180l18-5 17 14-9 17-26-6z"/>
+    <path d="M150 345l24-12 20 10-5 20-31 6z"/>
+    <path d="M320 330l20-10 22 13-8 19-29 2z"/>
+  </g>
+</svg>
