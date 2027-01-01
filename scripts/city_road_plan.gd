@@ -260,29 +260,3 @@ static func _clip_segment(a: Vector2, b: Vector2, rect: Rect2) -> Array:
 			if t0 > t1:
 				return []
 	return [a + delta * t0, a + delta * t1]
-
-
-static func _add_region_connectors(parent: Node3D) -> void:
-	# Two connected 8 m streets cross each 200 m region. Their endpoints
-	# meet the same streets in neighboring regions.
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
-	_append_road_strip(vertices, normals, indices, Vector2(-100.0, 0.0), Vector2(100.0, 0.0), Vector2(0.0, 1.0), 0.0, 8.0)
-	_append_road_strip(vertices, normals, indices, Vector2(0.0, -100.0), Vector2(0.0, 100.0), Vector2(-1.0, 0.0), 0.0, 8.0)
-	var mesh := _make_road_mesh(vertices, normals, indices)
-	var road := MeshInstance3D.new()
-	road.name = "GuaranteedStreetConnectors"
-	road.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.105, 0.115, 0.11)
-	material.roughness = 1.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	road.material_override = material
-	parent.add_child(road)
-	var body := StaticBody3D.new()
-	body.name = "GuaranteedStreetCollision"
-	var collision := CollisionShape3D.new()
-	collision.shape = mesh.create_trimesh_shape()
-	body.add_child(collision)
-	parent.add_child(body)
