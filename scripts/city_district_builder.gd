@@ -78,7 +78,7 @@ static func _add_parcel(parent: Node3D, world: Vector2, origin: Vector3, footpri
 	if zone == 0 and rng.randf() < 0.22:
 		height = rng.randf_range(105.0, 175.0)
 	var base := Color(0.30, 0.31, 0.29).lerp(Color(0.19, 0.22, 0.21), rng.randf() * 0.65)
-	var local := Vector2(local.x - origin.x, local.y - origin.z)
+	var local := Vector2(world.x - origin.x, world.y - origin.z)
 	var building := StaticBody3D.new()
 	building.name = "UrbanBuilding_%02d" % index
 	building.position = Vector3(local.x, height * 0.5, local.y)
@@ -113,7 +113,7 @@ static func _add_facade_details(parent: Node3D, local: Vector2, footprint: Vecto
 	detail.name = "ShopfrontOrFacadeBand_%02d" % index
 	detail.mesh = detail_mesh
 	detail.material_override = glass if zone <= 1 else trim
-	detail.position = Vector3(world.x, 1.65, world.y + footprint.y * 0.5 + 0.04)
+	detail.position = Vector3(local.x, 1.65, local.y + footprint.y * 0.5 + 0.04)
 	parent.add_child(detail)
 	if zone <= 1:
 		var sign_mesh := BoxMesh.new()
@@ -122,7 +122,7 @@ static func _add_facade_details(parent: Node3D, local: Vector2, footprint: Vecto
 		sign.name = "StoreSignBand_%02d" % index
 		sign.mesh = sign_mesh
 		sign.material_override = trim
-		sign.position = Vector3(world.x, 3.15, world.y + footprint.y * 0.5 + 0.08)
+		sign.position = Vector3(local.x, 3.15, local.y + footprint.y * 0.5 + 0.08)
 		parent.add_child(sign)
 	var floors := mini(12, maxi(1, floori(height / 3.2)))
 	var window_mesh := BoxMesh.new()
@@ -134,5 +134,5 @@ static func _add_facade_details(parent: Node3D, local: Vector2, footprint: Vecto
 			var window := MeshInstance3D.new()
 			window.mesh = window_mesh
 			window.material_override = window_material
-			window.position = Vector3(world.x + side * footprint.x * 0.27, y, world.y + footprint.y * 0.5 + 0.045)
+			window.position = Vector3(local.x + side * footprint.x * 0.27, y, local.y + footprint.y * 0.5 + 0.045)
 			parent.add_child(window)
