@@ -6,6 +6,7 @@ extends RefCounted
 
 const WorldScale = preload("res://scripts/world_scale.gd")
 const CITY_START_REGION := Vector2i(50, 50)
+const RESIDENTIAL_TOWER_REGION := Vector2i(51, 50)
 const PLATFORM_TOP_Y: float = 0.0
 
 static func region_from_world(position: Vector3) -> Vector2i:
