@@ -802,6 +802,7 @@ func _update_movement(position: Vector2, center: Vector2) -> void:
 	movement = ((position - center) / joystick_radius).limit_length(1.0)
 	queue_redraw()
 
+# Toggle persistent auto-walk/sprint lock independently of joystick direction input.
 func _toggle_run_mode() -> void:
 	_set_run_mode(not _run_mode)
 	if not _run_mode:
