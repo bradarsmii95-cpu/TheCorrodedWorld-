@@ -26,10 +26,28 @@ static func build(parent: Node3D, coordinate: Vector2i, seed_value: int) -> void
 		if coordinate == TOWER_REGION and local.length() < 43.0:
 			continue
 		var world := Vector2(origin.x + local.x, origin.z + local.y)
+		var feature_roll := rng.randf()
+		var feature_kind := "building"
 		var footprint := Vector2(rng.randf_range(12.0, 24.0), rng.randf_range(13.0, 26.0))
+		if zone == 0 and feature_roll < 0.20:
+			feature_kind = "parking"
+			footprint = Vector2(rng.randf_range(27.0, 38.0), rng.randf_range(23.0, 34.0))
+		elif zone == 0 and feature_roll < 0.31:
+			feature_kind = "plaza"
+			footprint = Vector2(rng.randf_range(22.0, 32.0), rng.randf_range(20.0, 30.0))
+		elif zone == 1 and feature_roll < 0.11:
+			feature_kind = "parking"
+			footprint = Vector2(rng.randf_range(25.0, 34.0), rng.randf_range(21.0, 30.0))
+		elif zone == 1 and feature_roll < 0.19:
+			feature_kind = "plaza"
+			footprint = Vector2(rng.randf_range(20.0, 28.0), rng.randf_range(18.0, 26.0))
 		if not _parcel_clear(world, footprint) or _overlaps_existing(local, footprint, occupied):
 			continue
-		if rng.randf() < _courtyard_chance(zone):
+		if feature_kind == "parking":
+			_add_parking_lot(parent, local, footprint, rng, placed)
+		elif feature_kind == "plaza":
+			_add_public_plaza(parent, local, footprint, rng, placed)
+		elif rng.randf() < _courtyard_chance(zone):
 			_add_courtyard(parent, local, rng, placed)
 		else:
 			_add_building(parent, local, footprint, zone, rng, placed)
@@ -235,6 +253,105 @@ static func _add_roof_detail(parent: Node3D, local: Vector2, footprint: Vector2,
 	roof.material_override = _material(Color(0.18, 0.19, 0.18), 1.0)
 	roof.position = Vector3(local.x, height + 0.55, local.y)
 	parent.add_child(roof)
+
+
+static func _add_parking_lot(parent: Node3D, local: Vector2, footprint: Vector2, rng: RandomNumberGenerator, index: int) -> void:
+	var lot := Node3D.new()
+	lot.name = "AbandonedParkingLot_%02d" % index
+	lot.position = Vector3(local.x, 0.0, local.y)
+	parent.add_child(lot)
+	var asphalt := StandardMaterial3D.new()
+	asphalt.albedo_texture = load("res://assets/textures/corroded_asphalt.svg")
+	asphalt.albedo_color = Color(0.88, 0.88, 0.84)
+	asphalt.roughness = 1.0
+	asphalt.uv1_triplanar = true
+	asphalt.uv1_scale = Vector3(0.085, 0.085, 0.085)
+	var surface := MeshInstance3D.new()
+	var surface_mesh := PlaneMesh.new()
+	surface_mesh.size = footprint
+	surface.mesh = surface_mesh
+	surface.material_override = asphalt
+	surface.position.y = 0.055
+	lot.add_child(surface)
+	var paint := _material(Color(0.68, 0.65, 0.54, 0.72), 1.0)
+	var bays := maxi(5, floori(footprint.x / 3.1))
+	for bay in range(bays + 1):
+		var stripe := MeshInstance3D.new()
+		var stripe_mesh := BoxMesh.new()
+		stripe_mesh.size = Vector3(0.10, 0.025, footprint.y * 0.62)
+		stripe.mesh = stripe_mesh
+		stripe.material_override = paint
+		stripe.position = Vector3(-footprint.x * 0.5 + float(bay) * footprint.x / float(bays), 0.085, 0.0)
+		lot.add_child(stripe)
+	var stop_line := MeshInstance3D.new()
+	var stop_mesh := BoxMesh.new()
+	stop_mesh.size = Vector3(footprint.x * 0.72, 0.025, 0.12)
+	stop_line.mesh = stop_mesh
+	stop_line.material_override = paint
+	stop_line.position = Vector3(0.0, 0.085, footprint.y * 0.36)
+	lot.add_child(stop_line)
+	# Broken perimeter curbs and a few scattered concrete wheel stops.
+	var curb_material := _material(Color(0.30, 0.31, 0.29), 1.0)
+	for side in [-1.0, 1.0]:
+		var curb := MeshInstance3D.new()
+		var curb_mesh := BoxMesh.new()
+		curb_mesh.size = Vector3(footprint.x * 0.86, 0.16, 0.22)
+		curb.mesh = curb_mesh
+		curb.material_override = curb_material
+		curb.position = Vector3(0.0, 0.08, side * footprint.y * 0.48)
+		lot.add_child(curb)
+
+static func _add_public_plaza(parent: Node3D, local: Vector2, footprint: Vector2, rng: RandomNumberGenerator, index: int) -> void:
+	var plaza := Node3D.new()
+	plaza.name = "AbandonedUrbanPlaza_%02d" % index
+	plaza.position = Vector3(local.x, 0.0, local.y)
+	parent.add_child(plaza)
+	var paving := _material(Color(0.28, 0.29, 0.27), 1.0)
+	var slab := MeshInstance3D.new()
+	var slab_mesh := PlaneMesh.new()
+	slab_mesh.size = footprint
+	slab.mesh = slab_mesh
+	slab.material_override = paving
+	slab.position.y = 0.045
+	plaza.add_child(slab)
+	var seam_material := _material(Color(0.17, 0.18, 0.17), 1.0)
+	for side in [-1.0, 1.0]:
+		var path := MeshInstance3D.new()
+		var path_mesh := BoxMesh.new()
+		path_mesh.size = Vector3(0.24, 0.035, footprint.y * 0.78)
+		path.mesh = path_mesh
+		path.material_override = seam_material
+		path.position = Vector3(side * footprint.x * 0.25, 0.07, 0.0)
+		plaza.add_child(path)
+	var planter_material := _material(Color(0.20, 0.23, 0.19), 1.0)
+	var dead_green := _material(Color(0.13, 0.18, 0.13), 1.0)
+	for planter_index in range(3):
+		var planter := MeshInstance3D.new()
+		var planter_mesh := BoxMesh.new()
+		planter_mesh.size = Vector3(3.2, 0.48, 3.2)
+		planter.mesh = planter_mesh
+		planter.material_override = planter_material
+		var px := (float(planter_index) - 1.0) * minf(footprint.x * 0.28, 8.0)
+		planter.position = Vector3(px, 0.24, 0.0)
+		plaza.add_child(planter)
+		var dead_shrub := MeshInstance3D.new()
+		var shrub_mesh := SphereMesh.new()
+		shrub_mesh.radius = 1.15
+		shrub_mesh.height = 1.5
+		dead_shrub.mesh = shrub_mesh
+		dead_shrub.material_override = dead_green
+		dead_shrub.position = Vector3(px, 1.0, 0.0)
+		plaza.add_child(dead_shrub)
+	# Two low benches make these spaces read as pedestrian places, not empty pads.
+	var bench_material := _material(Color(0.22, 0.19, 0.15), 0.95)
+	for side in [-1.0, 1.0]:
+		var bench := MeshInstance3D.new()
+		var bench_mesh := BoxMesh.new()
+		bench_mesh.size = Vector3(3.2, 0.42, 0.72)
+		bench.mesh = bench_mesh
+		bench.material_override = bench_material
+		bench.position = Vector3(0.0, 0.48, side * footprint.y * 0.34)
+		plaza.add_child(bench)
 
 static func _add_courtyard(parent: Node3D, local: Vector2, rng: RandomNumberGenerator, index: int) -> void:
 	var ground := MeshInstance3D.new()
