@@ -4,6 +4,9 @@ extends Node3D
 
 @export var player_path: NodePath = NodePath("../Player")
 @export_range(0, 5, 1) var load_radius: int = 1
+@export_range(1, 20, 1) var map_overview_load_radius: int = 10
+
+var _map_overview_enabled := false
 @export var world_seed: int = 20261230
 @export var city_region_scene: PackedScene
 @export var city_start_region_scene: PackedScene
@@ -30,6 +33,14 @@ func start_world() -> void:
 func _process(_delta: float) -> void:
 	_update_streaming(false)
 
+func set_map_overview(enabled: bool) -> void:
+	if _map_overview_enabled == enabled:
+		return
+	_map_overview_enabled = enabled
+	_last_center = Vector2i(2147483647, 2147483647)
+	if is_processing():
+		_update_streaming(true)
+
 func _exit_tree() -> void:
 	_save_active_regions()
 
@@ -40,8 +51,11 @@ func _update_streaming(force: bool) -> void:
 	_last_center = center
 
 	var wanted: Dictionary = {}
-	for x in range(center.x - load_radius, center.x + load_radius + 1):
-		for z in range(center.y - load_radius, center.y + load_radius + 1):
+	var active_radius := map_overview_load_radius if _map_overview_enabled else load_radius
+	for x in range(center.x - active_radius, center.x + active_radius + 1):
+		for z in range(center.y - active_radius, center.y + active_radius + 1):
+			if _map_overview_enabled and Vector2(x - center.x, z - center.y).length() > float(active_radius):
+				continue
 			var coordinate := Vector2i(x, z)
 			wanted[coordinate] = true
 			if not _active_regions.has(coordinate):
