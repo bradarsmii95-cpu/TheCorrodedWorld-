@@ -152,6 +152,8 @@ jobs:
           test -f "$SOURCE/nodes/road_container.gd"
           test -f "$SOURCE/nodes/road_point.gd"
           cp -a "$SOURCE/." addons/road-generator/
+          # The submodule root is itself a Godot project; its project.godot makes Godot skip this addon directory.
+          rm -f addons/road-generator/project.godot addons/road-generator/project.godot.uid
           test -f addons/road-generator/plugin.cfg
           test -f addons/road-generator/nodes/road_manager.gd
           test -f addons/road-generator/nodes/road_container.gd
