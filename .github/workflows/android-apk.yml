@@ -100,12 +100,12 @@ jobs:
           # Persist the generated image through GitHub's Contents API.
           # The build runs inside a container where the host checkout's .git directory is not available.
           API="https://api.github.com/repos/$GITHUB_REPOSITORY"
-          CONTENT="$(base64 -w0 assets/sky/sky_panorama.png)"
+          base64 -w0 assets/sky/sky_panorama.png > build/sky-panorama-base64.txt
           EXISTING_SHA="$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$API/contents/assets/sky/sky_panorama.png?ref=main" 2>/dev/null | jq -r '.sha // empty' || true)"
           if [ -n "$EXISTING_SHA" ]; then
-            jq -n --arg message "Add generated panoramic sky texture [skip ci]" --arg content "$CONTENT" --arg sha "$EXISTING_SHA" '{message:$message,content:$content,sha:$sha}' > build/sky-upload.json
+            jq -n --arg message "Add generated panoramic sky texture [skip ci]" --rawfile content build/sky-panorama-base64.txt --arg sha "$EXISTING_SHA" '{message:$message,content:$content,sha:$sha}' > build/sky-upload.json
           else
-            jq -n --arg message "Add generated panoramic sky texture [skip ci]" --arg content "$CONTENT" '{message:$message,content:$content}' > build/sky-upload.json
+            jq -n --arg message "Add generated panoramic sky texture [skip ci]" --rawfile content build/sky-panorama-base64.txt '{message:$message,content:$content}' > build/sky-upload.json
           fi
           curl -fsSL --retry 3 --retry-delay 2 -X PUT \
             -H "Authorization: Bearer $GITHUB_TOKEN" \
