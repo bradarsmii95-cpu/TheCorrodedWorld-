@@ -11,7 +11,7 @@ const FRONT_Z := -11.0
 const REAR_Z := 11.0
 const BUILDING_CENTER := Vector3(0.0, 0.0, 42.0)
 const INTERIOR_SECTION := 1
-const MATERIAL_NAMES := ["concrete", "trim", "glass", "metal", "interior", "floor"]
+const MATERIAL_NAMES := ["concrete", "trim", "glass", "metal", "interior", "floor", "stair"]
 
 var _builders: Dictionary = {}
 var _materials: Dictionary = {}
@@ -30,7 +30,8 @@ func _create_materials() -> void:
 		"glass": Color(0.075, 0.105, 0.105),
 		"metal": Color(0.16, 0.18, 0.17),
 		"interior": Color(0.48, 0.46, 0.40),
-		"floor": Color(0.27, 0.28, 0.26)
+		"floor": Color(0.27, 0.28, 0.26),
+		"stair": Color(0.25, 0.26, 0.24)
 	}
 	for key in MATERIAL_NAMES:
 		var material := StandardMaterial3D.new()
@@ -106,21 +107,36 @@ func _build_cores() -> void:
 			var stair_x := cx - 4.65
 			_box("trim", Vector3(3.35, 2.96, 0.18), Vector3(stair_x, base_y + 1.60, 3.0))
 			_box("trim", Vector3(3.35, 2.96, 0.18), Vector3(stair_x, base_y + 1.60, 10.0))
-			_box("floor", Vector3(3.0, 0.18, 2.0), Vector3(stair_x, base_y + 1.55, 4.0))
-			_box("floor", Vector3(3.0, 0.18, 2.0), Vector3(stair_x, base_y + 3.05, 9.0))
+			_box("stair", Vector3(3.0, 0.18, 2.0), Vector3(stair_x, base_y + 1.55, 4.0))
+			_box("stair", Vector3(3.0, 0.18, 2.0), Vector3(stair_x, base_y + 3.05, 9.0))
 			for step in range(10):
 				var rise := float(step) * 0.145
 				var run := float(step) * 0.31
-				_box("floor", Vector3(2.75, 0.16, 0.34),
+				_box("stair", Vector3(2.75, 0.16, 0.34),
 					Vector3(stair_x, base_y + 0.25 + rise, 4.9 + run))
 				_box("floor", Vector3(2.75, 0.16, 0.34),
 					Vector3(stair_x, base_y + 1.75 + rise, 9.1 - run))
+			# Dedicated smooth ramp colliders let the player climb the visual stair flights.
+			_add_stair_collision(stair_x, base_y + 0.90, 6.30, -0.436)
+			_add_stair_collision(stair_x, base_y + 2.40, 7.70, 0.436)
 			# Lift door frames at every landing.
 			for lift in range(2):
 				var lx := cx + (float(lift) - 0.5) * 2.35
 				_box("metal", Vector3(0.08, 2.25, 0.12), Vector3(lx - 0.68, base_y + 1.35, 6.78))
 				_box("metal", Vector3(0.08, 2.25, 0.12), Vector3(lx + 0.68, base_y + 1.35, 6.78))
 				_box("metal", Vector3(1.44, 0.08, 0.12), Vector3(lx, base_y + 2.48, 6.78))
+
+func _add_stair_collision(stair_x: float, center_y: float, center_z: float, angle: float) -> void:
+	var body := StaticBody3D.new()
+	body.name = "StairRampCollision"
+	body.position = Vector3(stair_x, center_y, center_z)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.75, 0.22, 3.15)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.rotation.x = angle
+	body.add_child(collision)
+	add_child(body)
 
 func _build_interior() -> void:
 	# Only the middle entrance has apartment and lobby interiors, on levels 1 and 2.
@@ -141,7 +157,7 @@ func _build_interior() -> void:
 			_box("interior", Vector3(3.1, 2.72, 0.12), Vector3(side * 6.3, base_y + 1.60, -8.1))
 			_box("interior", Vector3(0.12, 2.72, 3.2), Vector3(side * 5.2, base_y + 1.60, 3.9))
 		# Lobby / corridor floor finish and entrance vestibule.
-		_box("floor", Vector3(2.45, 0.035, 17.0), Vector3(0.0, base_y + 0.27, -1.0))
+		_box("interior", Vector3(2.45, 0.035, 17.0), Vector3(0.0, base_y + 0.27, -1.0))
 		
 		# Mailbox bank and electrical cabinet in the ground-floor lobby.
 		if floor_index == 0:
@@ -186,8 +202,11 @@ func _commit_geometry() -> void:
 		add_child(visual)
 		# One merged static collision per material keeps the tower walkable without
 		# creating hundreds of individual physics bodies.
-		# Glass is visual-only: panes must never block doors, windows, or movement.
-		if kind == "glass":
+		# Only the building shell and full floor slabs collide. The interior partition,
+		# elevator trim and decorative metal meshes are visual blockout geometry:
+		# merged concave colliders here create tiny seams that catch CharacterBody3D.
+		# Stair treads use two dedicated smooth ramp colliders instead.
+		if kind in ["glass", "interior", "trim", "metal", "stair"]:
 			continue
 		var shape := mesh.create_trimesh_shape()
 		if shape != null:
