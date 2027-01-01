@@ -70,9 +70,33 @@ static func _build_radial_roads(parent: Node3D, rect: Rect2) -> void:
 		_add_clipped_road(parent, rect, Vector2.ZERO, direction * reach, 28.0, ARTERIAL)
 
 static func _build_grid_junctions(parent: Node3D, rect: Rect2, direction_a: Vector2, direction_b: Vector2) -> void:
-	var lines: Array[Dictionary] = _grid_lines()
-	for line_a in lines:
-		for line_b in lines:
+	var corners := [
+		rect.position,
+		Vector2(rect.end.x, rect.position.y),
+		rect.end,
+		Vector2(rect.position.x, rect.end.y)
+	]
+	var min_a := INF
+	var max_a := -INF
+	var min_b := INF
+	var max_b := -INF
+	for corner in corners:
+		var projected_a := corner.dot(direction_b)
+		var projected_b := corner.dot(direction_a)
+		min_a = minf(min_a, projected_a)
+		max_a = maxf(max_a, projected_a)
+		min_b = minf(min_b, projected_b)
+		max_b = maxf(max_b, projected_b)
+	var lines_a: Array[Dictionary] = []
+	var lines_b: Array[Dictionary] = []
+	for line in _grid_lines():
+		var offset: float = float(line["offset"])
+		if offset >= min_a - 1.0 and offset <= max_a + 1.0:
+			lines_a.append(line)
+		if offset >= min_b - 1.0 and offset <= max_b + 1.0:
+			lines_b.append(line)
+	for line_a in lines_a:
+		for line_b in lines_b:
 			var point: Vector2 = direction_b * float(line_a["offset"]) + direction_a * float(line_b["offset"])
 			if rect.has_point(point):
 				var radius: float = maxf(float(line_a["width"]), float(line_b["width"])) * 0.5
