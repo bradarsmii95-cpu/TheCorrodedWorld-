@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
 
-# 0.1.28: original city GLB restored; no destructive mesh cleanup. Node 22 conversion pipeline.
+# 0.1.30: generated panoramic sky installed; original city GLB remains untouched.
 # Release asset metadata lookup uses the canonical repository owner.
 # Authenticated release metadata request; no external CLI dependency.
 
@@ -17,7 +17,7 @@ signal run_mode_changed(enabled: bool)
 signal day_night_changed(hour: float)
 signal look_sensitivity_changed(value: float)
 
-const CURRENT_VERSION := "0.1.29"
+const CURRENT_VERSION := "0.1.30"
 const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedWorld-/releases/tags/latest"
 
 @export var joystick_anchor: Vector2 = Vector2(0.16, 0.78)
