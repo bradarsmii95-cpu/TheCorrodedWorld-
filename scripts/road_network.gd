@@ -80,31 +80,95 @@ static func _build_radial_roads(rect: Rect2, origin: Vector3, av: PackedVector3A
 	for route in range(RADIAL_ROUTES):
 		var angle := TAU * float(route) / float(RADIAL_ROUTES) + GRID_ANGLE * 0.5
 		var direction := Vector2(cos(angle), sin(angle))
-		var clipped := _clip_segment(Vector2.ZERO, direction * 14500.0, rect.grow(14.1))
-		if not clipped.is_empty():
-			_append_ribbon(clipped[0], clipped[1], 28.0, rect, origin, av, ai)
+		if route == 0:
+			_build_radial_overpass(region, rect, origin, direction, av, ai)
+		else:
+			var clipped := _clip_segment(Vector2.ZERO, direction * 14500.0, rect.grow(14.1))
+			if not clipped.is_empty():
+				_append_ribbon(clipped[0], clipped[1], 28.0, rect, origin, av, ai)
+
+static func _build_radial_overpass(parent: Node3D, rect: Rect2, origin: Vector3, direction: Vector2, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+	var min_distance := 14500.0
+	var max_distance := 0.0
+	for corner in corners:
+		var projection: float = corner.dot(direction)
+		min_distance = minf(min_distance, projection)
+		max_distance = maxf(max_distance, projection)
+	var step := 20.0
+	var first_segment := maxi(0, floori((min_distance - 28.0) / step))
+	var last_segment := mini(ceili(14500.0 / step), ceili((max_distance + 28.0) / step))
+	for segment in range(first_segment, last_segment):
+		var distance_a := float(segment) * step
+		var distance_b := minf(14500.0, distance_a + step)
+		var a := direction * distance_a
+		var b := direction * distance_b
+		if _segment_near_rect(a, b, rect, 14.1):
+			_append_ribbon_profile(a, b, 28.0, _overpass_height(distance_a), _overpass_height(distance_b), rect, origin, vertices, indices)
+	_add_overpass_piers(parent, rect, origin, direction)
+
+static func _overpass_height(distance: float) -> float:
+	if distance < 4600.0 or distance > 5000.0:
+		return 0.0
+	if distance < 4750.0:
+		var rise := clampf((distance - 4600.0) / 150.0, 0.0, 1.0)
+		return 6.0 * rise * rise * (3.0 - 2.0 * rise)
+	if distance <= 4850.0:
+		return 6.0
+	var descent := clampf((5000.0 - distance) / 150.0, 0.0, 1.0)
+	return 6.0 * descent * descent * (3.0 - 2.0 * descent)
+
+static func _add_overpass_piers(parent: Node3D, rect: Rect2, origin: Vector3, direction: Vector2) -> void:
+	var lateral := Vector2(-direction.y, direction.x)
+	var pier_material := StandardMaterial3D.new()
+	pier_material.albedo_color = Color(0.24, 0.25, 0.23)
+	pier_material.roughness = 1.0
+	for distance in [4750.0, 4850.0]:
+		for side in [-1.0, 1.0]:
+			var point := direction * distance + lateral * side * 15.5
+			if not rect.has_point(point):
+				continue
+			var pier := StaticBody3D.new()
+			pier.name = "RadialOverpassPier"
+			pier.position = Vector3(point.x - origin.x, 3.0, point.y - origin.z)
+			var collision := CollisionShape3D.new()
+			var shape := CylinderShape3D.new()
+			shape.radius = 0.6
+			shape.height = 6.0
+			collision.shape = shape
+			pier.add_child(collision)
+			var visual := MeshInstance3D.new()
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = 0.6
+			mesh.bottom_radius = 0.85
+			mesh.height = 6.0
+			visual.mesh = mesh
+			visual.material_override = pier_material
+			pier.add_child(visual)
+			parent.add_child(pier)
 
 static func _segment_near_rect(a: Vector2, b: Vector2, rect: Rect2, margin: float) -> bool:
 	var bounds: Rect2 = Rect2(a, Vector2.ZERO).expand(b).grow(margin)
 	return bounds.intersects(rect)
 
 static func _append_ribbon(a: Vector2, b: Vector2, width: float, rect: Rect2, origin: Vector3, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	_append_ribbon_profile(a, b, width, 0.0, 0.0, rect, origin, vertices, indices)
+
+static func _append_ribbon_profile(a: Vector2, b: Vector2, width: float, height_a: float, height_b: float, rect: Rect2, origin: Vector3, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
 	var delta := b - a
-	if delta.length_squared() < 0.0001:
+	var length_squared := delta.length_squared()
+	if length_squared < 0.0001:
 		return
 	var normal := Vector2(-delta.y, delta.x).normalized() * (width * 0.5)
-	var polygon := PackedVector2Array([
-		a - normal,
-		b - normal,
-		b + normal,
-		a + normal
-	])
+	var polygon := PackedVector2Array([a - normal, b - normal, b + normal, a + normal])
 	polygon = _clip_polygon(polygon, rect)
 	if polygon.size() < 3:
 		return
 	var base := vertices.size()
 	for point in polygon:
-		vertices.append(Vector3(point.x - origin.x, ROAD_Y, point.y - origin.z))
+		var along := clampf((point - a).dot(delta) / length_squared, 0.0, 1.0)
+		var elevation := ROAD_Y + lerpf(height_a, height_b, along)
+		vertices.append(Vector3(point.x - origin.x, elevation, point.y - origin.z))
 	for index in range(1, polygon.size() - 1):
 		indices.append_array(PackedInt32Array([base, base + index + 1, base + index]))
 
