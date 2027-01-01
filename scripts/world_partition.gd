@@ -98,12 +98,9 @@ func _update_streaming(force: bool) -> void:
 	)
 	_pending_regions = missing
 
-	# Keep the player's current block available immediately; build the expanded
-	# map neighborhood incrementally instead of instantiating hundreds at once.
-	if not _active_regions.has(center) and _wanted_regions.has(center):
-		_load_region(center)
-		_pending_regions.erase(center)
-
+	# Queue the player's current block first, then build the neighborhood
+	# incrementally. Never generate roads/buildings inside the Start button signal:
+	# doing expensive scene construction synchronously can stall or terminate Android.
 	for coordinate in _active_regions.keys():
 		if not wanted.has(coordinate):
 			_unload_region(coordinate)
