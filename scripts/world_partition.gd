@@ -70,6 +70,7 @@ func _update_streaming(force: bool) -> void:
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return Vector2(a.x - center.x, a.y - center.y).length_squared() < Vector2(b.x - center.x, b.y - center.y).length_squared()
 	)
+	_pending_regions = missing
 
 	# Keep the player's current block available immediately; build the expanded
 	# map neighborhood incrementally instead of instantiating hundreds at once.
