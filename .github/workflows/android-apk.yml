@@ -39,6 +39,15 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Stage Road Generator addon at its expected Godot path
+        run: |
+          set -eu
+          test -f addons/road-generator/addons/road-generator/plugin.cfg
+          cp -a addons/road-generator/addons/road-generator/. addons/road-generator/
+          test -f addons/road-generator/plugin.cfg
+          test -f addons/road-generator/nodes/road_point.gd
+          echo "Road Generator addon staged at res://addons/road-generator"
+
       - name: Install download and GLB texture tools
         run: |
           apt-get update
