@@ -52,3 +52,9 @@ The interim city asset is generated and clipped by Godot 4.8/GDScript against th
 ## Обзор карты
 
 Во время игры кнопка «ОБЗОР КАРТЫ» переключает камеру в вид сверху. Масштабирование выполняется сведением и разведением двух пальцев, перемещение карты — сдвигом обоих пальцев.
+
+
+## Release 0.1.42
+
+- Fix continuous ground rendering so the world surface no longer covers city geometry.
+- Start-region loading is queued and processed incrementally to avoid synchronous generation during the Start button handler.
