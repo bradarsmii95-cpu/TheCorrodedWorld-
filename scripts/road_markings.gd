@@ -1,0 +1,165 @@
+extends RefCounted
+## Deterministic road paint generated in global coordinates per streamed region.
+## Paint is batched into two ArrayMeshes; dash phase never resets at region edges.
+
+const TILE := 200.0
+const HALF := TILE * 0.5
+const ROAD_Y := 0.052
+const GRID_ANGLE := 0.035
+const DISTRICT_RADII := [2400.0, 4800.0, 7200.0, 10000.0]
+const GRID_SPACINGS := [190.0, 220.0, 230.0, 260.0]
+const RING_RADII := [2400.0, 4800.0, 7200.0]
+const RING_SEGMENTS := 192
+const RADIAL_ROUTES := 8
+const DASH_LENGTH := 3.0
+const DASH_GAP := 6.0
+const EDGE_INSET := 0.75
+const WHITE := Color(0.88, 0.88, 0.80)
+const YELLOW := Color(0.88, 0.68, 0.20)
+
+static func build(parent: Node3D, rect: Rect2) -> void:
+	var white_vertices := PackedVector3Array()
+	var white_indices := PackedInt32Array()
+	var yellow_vertices := PackedVector3Array()
+	var yellow_indices := PackedInt32Array()
+	_build_grid_paint(rect, white_vertices, white_indices, yellow_vertices, yellow_indices)
+	_build_ring_paint(rect, white_vertices, white_indices, yellow_vertices, yellow_indices)
+	_build_radial_paint(rect, white_vertices, white_indices, yellow_vertices, yellow_indices)
+	_add_surface(parent, "RoadMarkingsWhite", white_vertices, white_indices, WHITE)
+	_add_surface(parent, "RoadMarkingsYellow", yellow_vertices, yellow_indices, YELLOW)
+
+static func _build_grid_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
+	var direction_a := Vector2(cos(GRID_ANGLE), sin(GRID_ANGLE))
+	var direction_b := Vector2(-sin(GRID_ANGLE), cos(GRID_ANGLE))
+	_build_grid_family_paint(rect, direction_a, direction_b, wv, wi, yv, yi)
+	_build_grid_family_paint(rect, direction_b, direction_a, wv, wi, yv, yi)
+
+static func _build_grid_family_paint(rect: Rect2, direction: Vector2, normal: Vector2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
+	for band in range(DISTRICT_RADII.size()):
+		var inner_radius: float = 0.0 if band == 0 else DISTRICT_RADII[band - 1]
+		var outer_radius: float = DISTRICT_RADII[band]
+		var spacing: float = GRID_SPACINGS[band]
+		var count := ceili(outer_radius / spacing)
+		for index in range(-count, count + 1):
+			var offset := float(index) * spacing
+			if absf(offset) <= inner_radius + 0.01 or absf(offset) > outer_radius + 0.01:
+				continue
+			var width := 28.0 if posmod(index, 5) == 0 else (19.0 if posmod(index, 2) == 0 else (8.0 if band < 3 else 6.0))
+			var center := normal * offset
+			var clipped := _clip_segment(center - direction * 15000.0, center + direction * 15000.0, rect.grow(1.0))
+			if clipped.is_empty():
+				continue
+			var a: Vector2 = clipped[0]
+			var b: Vector2 = clipped[1]
+			if width >= 19.0:
+				_add_dashes(a, b, 0.16, 0.12, 0.18, wv, wi)
+				_add_dashes(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
+				_add_dashes(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
+			else:
+				_add_dashes(a, b, 0.0, 0.10, 0.18, wv, wi)
+
+static func _build_ring_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
+	for ring_index in range(RING_RADII.size()):
+		var radius: float = RING_RADII[ring_index]
+		var width := 28.0 if ring_index == 0 else 19.0
+		for segment in range(RING_SEGMENTS):
+			var angle_a := TAU * float(segment) / float(RING_SEGMENTS)
+			var angle_b := TAU * float(segment + 1) / float(RING_SEGMENTS)
+			var a := Vector2(cos(angle_a), sin(angle_a)) * radius
+			var b := Vector2(cos(angle_b), sin(angle_b)) * radius
+			var clipped := _clip_segment(a, b, rect.grow(1.0))
+			if clipped.is_empty():
+				continue
+			var p: Vector2 = clipped[0]
+			var q: Vector2 = clipped[1]
+			if width >= 19.0:
+				_add_dashes(p, q, 0.0, 0.14, 0.20, wv, wi)
+				_add_solid(p, q, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
+				_add_solid(p, q, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
+
+static func _build_radial_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
+	for route in range(RADIAL_ROUTES):
+		var angle := TAU * float(route) / float(RADIAL_ROUTES) + GRID_ANGLE * 0.5
+		var direction := Vector2(cos(angle), sin(angle))
+		var clipped := _clip_segment(Vector2.ZERO, direction * 14500.0, rect.grow(1.0))
+		if clipped.is_empty():
+			continue
+		_add_dashes(clipped[0], clipped[1], 0.0, 0.16, 0.20, wv, wi)
+		_add_solid(clipped[0], clipped[1], 13.25, 0.10, 0.22, wv, wi)
+		_add_solid(clipped[0], clipped[1], -13.25, 0.10, 0.22, wv, wi)
+
+static func _add_dashes(a: Vector2, b: Vector2, lateral: float, stripe_width: float, phase_offset: float, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var delta := b - a
+	var length := delta.length()
+	if length < 0.01:
+		return
+	var direction := delta / length
+	var normal := Vector2(-direction.y, direction.x)
+	var global_start := a.dot(direction)
+	var period := DASH_LENGTH + DASH_GAP
+	var cursor := floorf((global_start + phase_offset) / period) * period - phase_offset
+	while cursor < global_start + length:
+		var dash_start := maxf(cursor, global_start)
+		var dash_end := minf(cursor + DASH_LENGTH, global_start + length)
+		if dash_end > dash_start:
+			var p := a + direction * (dash_start - global_start) + normal * lateral
+			var q := a + direction * (dash_end - global_start) + normal * lateral
+			_add_quad(p, q, normal, stripe_width, vertices, indices)
+		cursor += period
+
+static func _add_solid(a: Vector2, b: Vector2, lateral: float, stripe_width: float, _unused: float, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var delta := b - a
+	if delta.length() < 0.01:
+		return
+	var normal := Vector2(-delta.y, delta.x).normalized()
+	_add_quad(a + normal * lateral, b + normal * lateral, normal, stripe_width, vertices, indices)
+
+static func _add_quad(a: Vector2, b: Vector2, normal: Vector2, stripe_width: float, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var half_width := stripe_width * 0.5
+	var offset := normal * half_width
+	var base := vertices.size()
+	vertices.append(Vector3(a.x - offset.x, ROAD_Y, a.y - offset.y))
+	vertices.append(Vector3(a.x + offset.x, ROAD_Y, a.y + offset.y))
+	vertices.append(Vector3(b.x + offset.x, ROAD_Y, b.y + offset.y))
+	vertices.append(Vector3(b.x - offset.x, ROAD_Y, b.y - offset.y))
+	indices.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
+
+static func _add_surface(parent: Node3D, node_name: String, vertices: PackedVector3Array, indices: PackedInt32Array, color: Color) -> void:
+	if vertices.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 1.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	instance.material_override = material
+	instance.position = Vector3(-parent.position.x, 0.0, -parent.position.z)
+	parent.add_child(instance)
+
+static func _clip_segment(a: Vector2, b: Vector2, rect: Rect2) -> Array:
+	var direction := b - a
+	var t0 := 0.0
+	var t1 := 1.0
+	var p := [-direction.x, direction.x, -direction.y, direction.y]
+	var q := [a.x - rect.position.x, rect.end.x - a.x, a.y - rect.position.y, rect.end.y - a.y]
+	for i in range(4):
+		if absf(p[i]) < 0.000001:
+			if q[i] < 0.0:
+				return []
+		else:
+			var ratio: float = q[i] / p[i]
+			if p[i] < 0.0:
+				t0 = maxf(t0, ratio)
+			else:
+				t1 = minf(t1, ratio)
+			if t0 > t1:
+				return []
+	return [a + direction * t0, a + direction * t1]
