@@ -26,7 +26,7 @@ static func build(region: Node3D, coordinate: Vector2i) -> void:
 	var asphalt_indices := PackedInt32Array()
 	_build_city_grid(rect, origin, arterial_vertices, arterial_indices, collector_vertices, collector_indices, asphalt_vertices, asphalt_indices)
 	_build_ring_roads(rect, origin, arterial_vertices, arterial_indices, collector_vertices, collector_indices)
-	_build_radial_roads(rect, origin, arterial_vertices, arterial_indices)
+	_build_radial_roads(region, rect, origin, arterial_vertices, arterial_indices)
 	_add_surface(region, "RoadArterials", arterial_vertices, arterial_indices, ARTERIAL)
 	_add_surface(region, "RoadCollectors", collector_vertices, collector_indices, COLLECTOR)
 	_add_surface(region, "RoadLocalStreets", asphalt_vertices, asphalt_indices, ASPHALT)
@@ -76,7 +76,7 @@ static func _build_ring_roads(rect: Rect2, origin: Vector3, av: PackedVector3Arr
 			else:
 				_append_ribbon(a, b, width, rect, origin, cv, ci)
 
-static func _build_radial_roads(rect: Rect2, origin: Vector3, av: PackedVector3Array, ai: PackedInt32Array) -> void:
+static func _build_radial_roads(region: Node3D, rect: Rect2, origin: Vector3, av: PackedVector3Array, ai: PackedInt32Array) -> void:
 	for route in range(RADIAL_ROUTES):
 		var angle := TAU * float(route) / float(RADIAL_ROUTES) + GRID_ANGLE * 0.5
 		var direction := Vector2(cos(angle), sin(angle))
