@@ -11,15 +11,12 @@ The project vendors the upstream Road Generator as a pinned Git submodule.
 
 ## How it fits this prototype
 
-The existing streamed road mesh remains the live world road source for now. It already matches the 200 m region boundaries, current city hierarchy, road markings, and overpass geometry. Replacing it in one step would risk breaking the playable prototype before the Road Generator's intersection and region-streaming behavior is adapted.
-
-The Road Generator is now installed and available in the editor. The isolated `scenes/road_generator_lab.tscn` scene is a small working-space example for learning its RoadManager / RoadContainer / RoadPoint model.
+The Road Generator remains installed and enabled for isolated editor experiments in `scenes/road_generator_lab.tscn`. Runtime city roads are generated directly as deterministic ArrayMesh ribbons inside each streamed 200 m region. This avoids relying on editor-oriented RoadContainer rebuild callbacks for dynamically-created roads. Each road fragment includes an asphalt surface, collision mesh, continuous edge paint, and dashed center markings. The city-wide descriptors are clipped into region-local coordinates before mesh creation.
 
 Next migration stages:
-1. Validate generated segment geometry and collision in the lab scene.
-2. Build city-wide road descriptors in global coordinates, independent of streamed regions.
-3. Convert descriptors into RoadContainers / RoadPoints with deterministic clipping at 200 m region edges.
-4. Replace existing road geometry class-by-class only after matching current road widths, markings, intersections, and overpass levels.
-5. Keep district/building generation downstream of the authoritative road layout.
+1. Validate the runtime road mesh, collision, and markings on an Android device.
+2. Add proper junction geometry and intersection transitions.
+3. Add overpasses and grade separation where the city road hierarchy requires them.
+4. Keep district/building generation downstream of the authoritative road layout.
 
 The upstream addon is intentionally pinned to a release rather than tracking its development branch, so upstream changes cannot silently break the project.
