@@ -8,13 +8,6 @@ const DISTRICT_SIZE := 1000.0
 const ROAD_Y := 0.035
 
 static func build(region: Node3D, coordinate: Vector2i) -> void:
-	var manager := Node3D.new()
-	manager.name = "RoadGeneratorManager"
-	manager.set_script(RoadManagerScript)
-	manager.set("density", 8.0)
-	manager.set("underside_thickness", 0.22)
-	region.add_child(manager)
-
 	var world_origin := WorldLayout.region_origin(coordinate)
 	var region_rect := Rect2(Vector2(world_origin.x - REGION_SIZE * 0.5, world_origin.z - REGION_SIZE * 0.5), Vector2(REGION_SIZE, REGION_SIZE))
 	var district := WorldLayout.district_from_region(coordinate)
@@ -34,7 +27,7 @@ static func build(region: Node3D, coordinate: Vector2i) -> void:
 				var local_fragment := PackedVector2Array()
 				for world_point in fragment:
 					local_fragment.append(world_point - Vector2(world_origin.x, world_origin.z))
-				_add_generated_road(manager, local_fragment, float(route.width), int(route.kind), route_index)
+				_add_generated_road(region, local_fragment, float(route.width), int(route.kind), route_index)
 				route_index += 1
 
 static func _append_local_district_routes(routes: Array[Dictionary], district: Vector2i, bounds: Rect2) -> void:
