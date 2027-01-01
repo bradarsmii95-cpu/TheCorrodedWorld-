@@ -143,6 +143,21 @@ jobs:
           cp android_updater/plugin/build/outputs/aar/plugin-release.aar addons/CorrodedUpdater/bin/release/CorrodedUpdater-release.aar
           test -s addons/CorrodedUpdater/bin/release/CorrodedUpdater-release.aar
 
+      - name: Stage Road Generator addon at its canonical Godot path
+        run: |
+          set -eu
+          SOURCE="addons/road-generator/addons/road-generator"
+          test -f "$SOURCE/plugin.cfg"
+          test -f "$SOURCE/nodes/road_manager.gd"
+          test -f "$SOURCE/nodes/road_container.gd"
+          test -f "$SOURCE/nodes/road_point.gd"
+          cp -a "$SOURCE/." addons/road-generator/
+          test -f addons/road-generator/plugin.cfg
+          test -f addons/road-generator/nodes/road_manager.gd
+          test -f addons/road-generator/nodes/road_container.gd
+          test -f addons/road-generator/nodes/road_point.gd
+          echo "Road Generator staged at res://addons/road-generator"
+
       - name: Prepare project
         run: godot --headless --editor --path . --quit
 
