@@ -835,3 +835,5 @@ func _draw() -> void:
 	var knob_offset := movement * joystick_radius * 0.62 if _movement_touch != -1 else Vector2.ZERO
 	draw_circle(center + knob_offset, joystick_radius * 0.40, knob_color)
 	draw_arc(center + knob_offset, joystick_radius * 0.40, 0.0, TAU, 48, Color(0.12, 0.15, 0.13, 0.92), 2.0)
+
+# Release 0.1.42: keep updater version aligned with the Android package.
