@@ -1,0 +1,40 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://addons/road-generator/nodes/road_manager.gd" id="1_manager"]
+[ext_resource type="Script" path="res://addons/road-generator/nodes/road_container.gd" id="2_container"]
+[ext_resource type="Script" path="res://addons/road-generator/nodes/road_point.gd" id="3_point"]
+
+[node name="RoadGeneratorLab" type="Node3D"]
+
+[node name="RoadManager" type="Node3D" parent="."]
+script = ExtResource("1_manager")
+
+[node name="RoadContainer" type="Node3D" parent="RoadManager"]
+script = ExtResource("2_container")
+use_lowpoly_preview = true
+density = 3.0
+underside_thickness = 0.25
+
+[node name="RoadPoint_Start" type="Node3D" parent="RoadManager/RoadContainer"]
+position = Vector3(0, 0, 24)
+script = ExtResource("3_point")
+traffic_dir = Array[int]([2, 1])
+lanes = Array[int]([0, 0])
+lane_width = 3.5
+shoulder_width_l = 0.5
+shoulder_width_r = 0.5
+prior_mag = 12.0
+next_mag = 12.0
+prior_pt_init = NodePath("../RoadPoint_End")
+
+[node name="RoadPoint_End" type="Node3D" parent="RoadManager/RoadContainer"]
+position = Vector3(0, 0, -24)
+script = ExtResource("3_point")
+traffic_dir = Array[int]([2, 1])
+lanes = Array[int]([0, 0])
+lane_width = 3.5
+shoulder_width_l = 0.5
+shoulder_width_r = 0.5
+prior_mag = 12.0
+next_mag = 12.0
+next_pt_init = NodePath("../RoadPoint_Start")
