@@ -34,7 +34,10 @@ static func build(region: Node3D, coordinate: Vector2i) -> void:
 			for fragment in _clip_route(district_path, region_rect):
 				if fragment.size() < 2:
 					continue
-				_add_generated_road(manager, fragment, float(route.width), int(route.kind), route_index)
+				var local_fragment := PackedVector2Array()
+				for world_point in fragment:
+					local_fragment.append(world_point - Vector2(world_origin.x, world_origin.z))
+				_add_generated_road(manager, local_fragment, float(route.width), int(route.kind), route_index)
 				route_index += 1
 
 static func _append_local_district_routes(routes: Array[Dictionary], district: Vector2i, bounds: Rect2) -> void:
