@@ -226,14 +226,14 @@ static func _add_crosswalk_and_stopline(center: Vector2, road_direction: Vector2
 	var stripe_pitch := 0.78
 	var stripe_count := maxi(3, floori((road_width - 1.0) / stripe_pitch))
 	for approach in [-1.0, 1.0]:
-		var cross_center := center + road_direction * (crosswalk_center_distance * approach)
+		var cross_center: Vector2 = center + road_direction * (crosswalk_center_distance * approach)
 		for stripe_index in range(stripe_count):
 			var lateral_offset := -float(stripe_count - 1) * stripe_pitch * 0.5 + float(stripe_index) * stripe_pitch
-			var stripe_center := cross_center + lateral * lateral_offset
-			var a := stripe_center - road_direction * crosswalk_half_depth
-			var b := stripe_center + road_direction * crosswalk_half_depth
+			var stripe_center: Vector2 = cross_center + lateral * lateral_offset
+			var a: Vector2 = stripe_center - road_direction * crosswalk_half_depth
+			var b: Vector2 = stripe_center + road_direction * crosswalk_half_depth
 			_add_quad(a, b, lateral, stripe_width, vertices, indices)
-		var stop_center := center + road_direction * ((crossing_road_width * 0.5 + 2.8) * approach)
-		var stop_a := stop_center - lateral * (half_road - 0.45)
-		var stop_b := stop_center + lateral * (half_road - 0.45)
+		var stop_center: Vector2 = center + road_direction * ((crossing_road_width * 0.5 + 2.8) * approach)
+		var stop_a: Vector2 = stop_center - lateral * (half_road - 0.45)
+		var stop_b: Vector2 = stop_center + lateral * (half_road - 0.45)
 		_add_quad(stop_a, stop_b, road_direction, 0.32, vertices, indices)
