@@ -25,6 +25,7 @@ static func build(parent: Node3D, rect: Rect2) -> void:
 	_build_grid_paint(rect, white_vertices, white_indices, yellow_vertices, yellow_indices)
 	_build_ring_paint(rect, white_vertices, white_indices, yellow_vertices, yellow_indices)
 	_build_radial_paint(rect, white_vertices, white_indices, yellow_vertices, yellow_indices)
+	_build_grid_intersection_markings(rect, white_vertices, white_indices)
 	_add_surface(parent, "RoadMarkingsWhite", white_vertices, white_indices, WHITE)
 	_add_surface(parent, "RoadMarkingsYellow", yellow_vertices, yellow_indices, YELLOW)
 
@@ -180,3 +181,59 @@ static func _clip_segment(a: Vector2, b: Vector2, rect: Rect2) -> Array:
 			if t0 > t1:
 				return []
 	return [a + direction * t0, a + direction * t1]
+
+
+static func _build_grid_intersection_markings(rect: Rect2, wv: PackedVector3Array, wi: PackedInt32Array) -> void:
+	var direction_a := Vector2(cos(GRID_ANGLE), sin(GRID_ANGLE))
+	var normal_a := Vector2(-direction_a.y, direction_a.x)
+	var direction_b := Vector2(-sin(GRID_ANGLE), cos(GRID_ANGLE))
+	var normal_b := Vector2(-direction_b.y, direction_b.x)
+	var offsets_a := _grid_offsets()
+	var offsets_b := _grid_offsets()
+	for item_a in offsets_a:
+		var offset_a: float = item_a.x
+		var width_a: float = item_a.y
+		for item_b in offsets_b:
+			var offset_b: float = item_b.x
+			var width_b: float = item_b.y
+			var center := normal_a * offset_a + normal_b * offset_b
+			if not rect.has_point(center):
+				continue
+			_add_crosswalk_and_stopline(center, direction_a, width_a, width_b, wv, wi)
+			_add_crosswalk_and_stopline(center, direction_b, width_b, width_a, wv, wi)
+
+static func _grid_offsets() -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for band in range(DISTRICT_RADII.size()):
+		var inner_radius: float = 0.0 if band == 0 else DISTRICT_RADII[band - 1]
+		var outer_radius: float = DISTRICT_RADII[band]
+		var spacing: float = GRID_SPACINGS[band]
+		var count := ceili(outer_radius / spacing)
+		for index in range(-count, count + 1):
+			var offset := float(index) * spacing
+			if absf(offset) <= inner_radius + 0.01 or absf(offset) > outer_radius + 0.01:
+				continue
+			var width := 28.0 if posmod(index, 5) == 0 else (19.0 if posmod(index, 2) == 0 else (8.0 if band < 3 else 6.0))
+			result.append(Vector2(offset, width))
+	return result
+
+static func _add_crosswalk_and_stopline(center: Vector2, road_direction: Vector2, road_width: float, crossing_road_width: float, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var lateral := Vector2(-road_direction.y, road_direction.x)
+	var half_road := road_width * 0.5
+	var crosswalk_center_distance := crossing_road_width * 0.5 + 5.5
+	var crosswalk_half_depth := 2.4
+	var stripe_width := 0.42
+	var stripe_pitch := 0.78
+	var stripe_count := maxi(3, floori((road_width - 1.0) / stripe_pitch))
+	for approach in [-1.0, 1.0]:
+		var cross_center := center + road_direction * (crosswalk_center_distance * approach)
+		for stripe_index in range(stripe_count):
+			var lateral_offset := -float(stripe_count - 1) * stripe_pitch * 0.5 + float(stripe_index) * stripe_pitch
+			var stripe_center := cross_center + lateral * lateral_offset
+			var a := stripe_center - road_direction * crosswalk_half_depth
+			var b := stripe_center + road_direction * crosswalk_half_depth
+			_add_quad(a, b, lateral, stripe_width, vertices, indices)
+		var stop_center := center + road_direction * ((crossing_road_width * 0.5 + 2.8) * approach)
+		var stop_a := stop_center - lateral * (half_road - 0.45)
+		var stop_b := stop_center + lateral * (half_road - 0.45)
+		_add_quad(stop_a, stop_b, road_direction, 0.32, vertices, indices)
