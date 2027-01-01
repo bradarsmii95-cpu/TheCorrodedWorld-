@@ -85,7 +85,7 @@ static func _build_radial_roads(rect: Rect2, origin: Vector3, av: PackedVector3A
 			_append_ribbon(clipped[0], clipped[1], 28.0, rect, origin, av, ai)
 
 static func _segment_near_rect(a: Vector2, b: Vector2, rect: Rect2, margin: float) -> bool:
-	var bounds := Rect2(a, Vector2.ZERO).expand(b).grow(margin)
+	var bounds: Rect2 = Rect2(a, Vector2.ZERO).expand(b).grow(margin)
 	return bounds.intersects(rect)
 
 static func _append_ribbon(a: Vector2, b: Vector2, width: float, rect: Rect2, origin: Vector3, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
@@ -150,6 +150,11 @@ static func _add_surface(parent: Node3D, node_name: String, vertices: PackedVect
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var normals := PackedVector3Array()
+	normals.resize(vertices.size())
+	for index in range(normals.size()):
+		normals[index] = Vector3.UP
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
