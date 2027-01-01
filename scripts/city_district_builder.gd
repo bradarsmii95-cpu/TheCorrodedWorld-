@@ -66,7 +66,7 @@ static func _parcel_clear(point: Vector2, footprint: Vector2) -> bool:
 		var along := relative.dot(direction)
 		var across := relative.dot(normal)
 		for lane_index in range(4):
-			var offset := [-365.0, -135.0, 115.0, 355.0][lane_index]
+			var offset: float = [-365.0, -135.0, 115.0, 355.0][lane_index]
 			var line_rng := RandomNumberGenerator.new()
 			line_rng.seed = hash("district-line:%d:%d:%d:%d" % [district.x, district.y, family, lane_index])
 			offset += line_rng.randf_range(-48.0, 48.0)
@@ -86,10 +86,10 @@ static func _parcel_clear(point: Vector2, footprint: Vector2) -> bool:
 			if absf(relative.dot(normal) - bend) < 12.5 + clearance:
 				return false
 	for ring_index in range(3):
-		var radius := [2350.0, 4750.0, 7150.0][ring_index]
+		var radius: float = [2350.0, 4750.0, 7150.0][ring_index]
 		var phase := float(ring_index) * 1.37
 		var angle := atan2(point.y, point.x)
-		var radial := radius + sin(angle * 5.0 + phase) * (75.0 + float(ring_index) * 18.0) + sin(angle * 9.0 - phase) * 26.0
+		var radial: float = radius + sin(angle * 5.0 + phase) * (75.0 + float(ring_index) * 18.0) + sin(angle * 9.0 - phase) * 26.0
 		var x_scale := 1.0 + 0.10 * sin(phase + 0.4)
 		var z_scale := 0.92 + 0.12 * cos(phase + 0.8)
 		var adjusted_radius := Vector2(point.x / x_scale, point.y / z_scale).length()
