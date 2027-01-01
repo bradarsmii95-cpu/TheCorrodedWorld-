@@ -143,9 +143,77 @@ static func _add_generated_road(manager: Node3D, points: PackedVector2Array, wid
 			point.set("next_pt_init", NodePath("../Point_%03d" % (point_index + 1)))
 
 	# Rebuild after every point and its connections exist; Road Generator supplies
-	# the road surface, segment intersections, collision bodies and lane geometry.
+	# the road surface, segment intersections and collision bodies.
 	container.set("_auto_refresh", true)
 	container.call_deferred("rebuild_segments", true)
+	_add_lane_markings(container, points, width, lane_count, index)
+
+static func _add_lane_markings(parent: Node3D, points: PackedVector2Array, width: float, lane_count: int, index: int) -> void:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var distance_along := 0.0
+	for point_index in range(points.size() - 1):
+		var a: Vector2 = points[point_index]
+		var b: Vector2 = points[point_index + 1]
+		var delta := b - a
+		var length := delta.length()
+		if length < 0.05:
+			continue
+		var direction := delta / length
+		var side := Vector2(-direction.y, direction.x)
+		_append_marking_strip(vertices, normals, indices, a, b, side, width * 0.5 - 0.48, 0.11)
+		_append_marking_strip(vertices, normals, indices, a, b, side, -width * 0.5 + 0.48, 0.11)
+		var cursor := 0.0
+		while cursor < length:
+			var phase := fposmod(distance_along + cursor, 10.0)
+			var advance := minf(10.0 - phase, length - cursor)
+			if phase < 4.0:
+				var dash_end := cursor + minf(4.0 - phase, length - cursor)
+				var dash_a := a + direction * cursor
+				var dash_b := a + direction * dash_end
+				if lane_count == 4:
+					_append_marking_strip(vertices, normals, indices, dash_a, dash_b, side, -0.16, 0.10)
+					_append_marking_strip(vertices, normals, indices, dash_a, dash_b, side, 0.16, 0.10)
+				else:
+					_append_marking_strip(vertices, normals, indices, dash_a, dash_b, side, 0.0, 0.10)
+				cursor = dash_end
+			else:
+				cursor += advance
+		distance_along += length
+	if vertices.is_empty():
+		return
+	var mesh_arrays := []
+	mesh_arrays.resize(Mesh.ARRAY_MAX)
+	mesh_arrays[Mesh.ARRAY_VERTEX] = vertices
+	mesh_arrays[Mesh.ARRAY_NORMAL] = normals
+	mesh_arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
+	var paint := MeshInstance3D.new()
+	paint.name = "RoadMarkings_%04d" % index
+	paint.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.69, 0.66, 0.54, 0.78)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 1.0
+	paint.material_override = material
+	parent.add_child(paint)
+
+static func _append_marking_strip(vertices: PackedVector3Array, normals: PackedVector3Array, indices: PackedInt32Array, a: Vector2, b: Vector2, side: Vector2, lateral: float, stripe_width: float) -> void:
+	var offset := side * lateral
+	var half := side * (stripe_width * 0.5)
+	var p := a + offset
+	var q := b + offset
+	var base := vertices.size()
+	vertices.append(Vector3(p.x - half.x, ROAD_Y + 0.025, p.y - half.y))
+	vertices.append(Vector3(p.x + half.x, ROAD_Y + 0.025, p.y + half.y))
+	vertices.append(Vector3(q.x + half.x, ROAD_Y + 0.025, q.y + half.y))
+	vertices.append(Vector3(q.x - half.x, ROAD_Y + 0.025, q.y - half.y))
+	for _vertex in range(4):
+		normals.append(Vector3.UP)
+	indices.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
 
 static func _clip_route(points: PackedVector2Array, rect: Rect2) -> Array[PackedVector2Array]:
 	var fragments: Array[PackedVector2Array] = []
