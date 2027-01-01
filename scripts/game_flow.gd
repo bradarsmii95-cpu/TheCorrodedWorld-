@@ -16,7 +16,7 @@ func _ready() -> void:
 	touch_controls.flight_toggled.connect(player.set_flight_mode)
 	touch_controls.flight_vertical_changed.connect(player.set_flight_vertical_input)
 	touch_controls.map_mode_toggled.connect(player.set_map_mode)
-	touch_controls.map_mode_toggled.connect(world_partition.set_map_overview)
+	touch_controls.map_mode_toggled.connect(func(enabled: bool): world_partition.call("set_map_overview", enabled))
 	touch_controls.map_gesture.connect(player.apply_map_gesture) # Pan, pinch-zoom and rotate the map overview. Release build trigger.
 
 func _on_game_started() -> void:
