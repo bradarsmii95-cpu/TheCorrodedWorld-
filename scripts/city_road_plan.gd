@@ -79,7 +79,7 @@ static func _append_radial_arterials(routes: Array[Dictionary]) -> void:
 		var normal := Vector2(-direction.y, direction.x)
 		var phase := float(route_index) * 1.71
 		var points := PackedVector2Array()
-		for sample in range(33):
+		for sample in range(3, 33):
 			var distance := float(sample) * 460.0
 			var bend := sin(distance / 1750.0 + phase) * 190.0 + sin(distance / 610.0 + phase * 0.7) * 38.0
 			points.append(direction * distance + normal * bend)
