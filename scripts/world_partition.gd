@@ -24,7 +24,33 @@ func _ready() -> void:
 		push_error("WorldPartition: player_path must point to a Node3D player.")
 		set_process(false)
 		return
+	_create_continuous_world_ground()
 	set_process(false)
+
+func _create_continuous_world_ground() -> void:
+	# One continuous ground collider/render surface for the whole 20 km city.
+	# Regions are streaming/organization units only; they must not create visible or physical tile seams.
+	var ground := StaticBody3D.new()
+	ground.name = "ContinuousWorldGround"
+	ground.position.y = -0.1
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(20004.0, 0.2, 20004.0)
+	collision.shape = shape
+	ground.add_child(collision)
+	add_child(ground)
+
+	var visual := MeshInstance3D.new()
+	visual.name = "ContinuousWorldGroundVisual"
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(20004.0, 20004.0)
+	visual.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.20, 0.21, 0.19)
+	material.roughness = 1.0
+	visual.material_override = material
+	visual.position.y = 0.002
+	add_child(visual)
 
 func start_world() -> void:
 	if _player == null:
