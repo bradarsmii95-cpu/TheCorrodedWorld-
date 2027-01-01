@@ -70,7 +70,7 @@ static func _build_radial_roads(parent: Node3D, rect: Rect2) -> void:
 		_add_clipped_road(parent, rect, Vector2.ZERO, direction * reach, 28.0, ARTERIAL)
 
 static func _build_grid_junctions(parent: Node3D, rect: Rect2, direction_a: Vector2, direction_b: Vector2) -> void:
-	var corners := [
+	var corners: Array[Vector2] = [
 		rect.position,
 		Vector2(rect.end.x, rect.position.y),
 		rect.end,
@@ -81,8 +81,8 @@ static func _build_grid_junctions(parent: Node3D, rect: Rect2, direction_a: Vect
 	var min_b := INF
 	var max_b := -INF
 	for corner in corners:
-		var projected_a := corner.dot(direction_b)
-		var projected_b := corner.dot(direction_a)
+		var projected_a: float = corner.dot(direction_b)
+		var projected_b: float = corner.dot(direction_a)
 		min_a = minf(min_a, projected_a)
 		max_a = maxf(max_a, projected_a)
 		min_b = minf(min_b, projected_b)
