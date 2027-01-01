@@ -84,7 +84,7 @@ func _update_streaming(force: bool) -> void:
 func _load_next_region() -> void:
 	if _pending_regions.is_empty():
 		return
-	var coordinate: Vector2i = _pending_regions.pop_front()
+	var coordinate: Vector2i = _pending_regions.pop_front() # One region per frame keeps map entry responsive.
 	if _wanted_regions.has(coordinate) and not _active_regions.has(coordinate):
 		_load_region(coordinate)
 
