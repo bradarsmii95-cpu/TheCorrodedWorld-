@@ -107,12 +107,12 @@ static func _build_ring_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt
 			if width >= 28.0:
 				_add_solid(p, q, 0.18, 0.12, 0.0, yv, yi)
 				_add_solid(p, q, -0.18, 0.12, 0.0, yv, yi)
-				_add_dashes(p, q, 3.2, 0.12, 0.20, wv, wi)
-				_add_dashes(p, q, -3.2, 0.12, 0.20, wv, wi)
+				_add_ring_dashes(radius, segment, 3.2, 0.12, rect, wv, wi)
+				_add_ring_dashes(radius, segment, -3.2, 0.12, rect, wv, wi)
 				_add_solid(p, q, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
 				_add_solid(p, q, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
 			elif width >= 19.0:
-				_add_dashes(p, q, 0.0, 0.14, 0.20, wv, wi)
+				_add_ring_dashes(radius, segment, 0.0, 0.14, rect, wv, wi)
 				_add_solid(p, q, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
 				_add_solid(p, q, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
 
