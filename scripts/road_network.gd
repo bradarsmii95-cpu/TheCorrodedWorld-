@@ -260,6 +260,7 @@ static func _add_surface(parent: Node3D, node_name: String, vertices: PackedVect
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 1.0
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	instance.material_override = material
 	parent.add_child(instance)
 
