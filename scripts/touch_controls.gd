@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
 
-# 0.1.30: generated panoramic sky installed; original city GLB remains untouched.
+# Auto-run is a separate touch target; movement stick is direction-only.
 # Release asset metadata lookup uses the canonical repository owner.
 # Authenticated release metadata request; no external CLI dependency.
 
