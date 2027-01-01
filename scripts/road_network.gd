@@ -109,17 +109,32 @@ static func _build_radial_overpass(parent: Node3D, rect: Rect2, origin: Vector3,
 			_append_ribbon_profile(a, b, 28.0, height_a, height_b, rect, origin, vertices, indices)
 		var midpoint := (a + b) * 0.5
 		if (height_a > 0.01 or height_b > 0.01) and rect.has_point(midpoint):
-			_add_overpass_deck_collision(parent, midpoint, b - a, (height_a + height_b) * 0.5, origin)
+			_add_overpass_deck_collision(parent, midpoint, b - a, height_a, height_b, origin)
 	_add_overpass_piers(parent, rect, origin, direction)
 
-static func _add_overpass_deck_collision(parent: Node3D, midpoint: Vector2, segment: Vector2, elevation: float, origin: Vector3) -> void:
+static func _add_overpass_deck_collision(parent: Node3D, midpoint: Vector2, segment: Vector2, height_a: float, height_b: float, origin: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.name = "RadialOverpassDeckCollision"
-	body.position = Vector3(midpoint.x - origin.x, ROAD_Y + elevation - 0.10, midpoint.y - origin.z)
-	body.rotation.y = -atan2(segment.x, segment.y)
 	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(28.0, 0.20, segment.length() + 0.2)
+	var shape := ConvexPolygonShape3D.new()
+	var direction := segment.normalized()
+	var lateral := Vector2(-direction.y, direction.x) * 14.0
+	var point_a := midpoint - segment * 0.5
+	var point_b := midpoint + segment * 0.5
+	var top_a := ROAD_Y + height_a
+	var top_b := ROAD_Y + height_b
+	var bottom_a := top_a - 0.20
+	var bottom_b := top_b - 0.20
+	shape.points = PackedVector3Array([
+		Vector3(point_a.x - lateral.x - origin.x, top_a, point_a.y - lateral.y - origin.z),
+		Vector3(point_a.x + lateral.x - origin.x, top_a, point_a.y + lateral.y - origin.z),
+		Vector3(point_b.x - lateral.x - origin.x, top_b, point_b.y - lateral.y - origin.z),
+		Vector3(point_b.x + lateral.x - origin.x, top_b, point_b.y + lateral.y - origin.z),
+		Vector3(point_a.x - lateral.x - origin.x, bottom_a, point_a.y - lateral.y - origin.z),
+		Vector3(point_a.x + lateral.x - origin.x, bottom_a, point_a.y + lateral.y - origin.z),
+		Vector3(point_b.x - lateral.x - origin.x, bottom_b, point_b.y - lateral.y - origin.z),
+		Vector3(point_b.x + lateral.x - origin.x, bottom_b, point_b.y + lateral.y - origin.z)
+	])
 	collision.shape = shape
 	body.add_child(collision)
 	parent.add_child(body)
@@ -219,11 +234,11 @@ static func _edge_intersection(a: Vector2, b: Vector2, rect: Rect2, edge: int) -
 	var delta := b - a
 	if edge < 2:
 		var x := rect.position.x if edge == 0 else rect.end.x
-		var t := 0.0 if absf(delta.x) < 0.000001 else (x - a.x) / delta.x
-		return Vector2(x, a.y + delta.y * t)
+		var t_x := 0.0 if absf(delta.x) < 0.000001 else (x - a.x) / delta.x
+		return Vector2(x, a.y + delta.y * t_x)
 	var y := rect.position.y if edge == 2 else rect.end.y
-	var t := 0.0 if absf(delta.y) < 0.000001 else (y - a.y) / delta.y
-	return Vector2(a.x + delta.x * t, y)
+	var t_y := 0.0 if absf(delta.y) < 0.000001 else (y - a.y) / delta.y
+	return Vector2(a.x + delta.x * t_y, y)
 
 static func _add_surface(parent: Node3D, node_name: String, vertices: PackedVector3Array, indices: PackedInt32Array, color: Color) -> void:
 	if vertices.is_empty():
