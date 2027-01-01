@@ -29,7 +29,10 @@ static func build(parent: Node3D, coordinate: Vector2i, seed_value: int) -> void
 				continue
 			if created >= 13:
 				break
-			_add_parcel(parent, world, origin, footprint, zone, rng, created)
+			if zone >= 2 and rng.randf() < 0.16:
+				_add_courtyard(parent, world, origin, rng, created)
+			else:
+				_add_parcel(parent, world, origin, footprint, zone, rng, created)
 			created += 1
 		if created >= 13:
 			break
@@ -136,3 +139,40 @@ static func _add_facade_details(parent: Node3D, local: Vector2, footprint: Vecto
 			window.material_override = window_material
 			window.position = Vector3(local.x + side * footprint.x * 0.27, y, local.y + footprint.y * 0.5 + 0.045)
 			parent.add_child(window)
+
+static func _add_courtyard(parent: Node3D, world: Vector2, origin: Vector3, rng: RandomNumberGenerator, index: int) -> void:
+	var local := Vector2(world.x - origin.x, world.y - origin.z)
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = Color(0.20, 0.25, 0.19)
+	ground_material.roughness = 1.0
+	var ground_mesh := BoxMesh.new()
+	ground_mesh.size = Vector3(25.0, 0.12, 25.0)
+	var ground := MeshInstance3D.new()
+	ground.name = "ResidentialCourtyard_%02d" % index
+	ground.mesh = ground_mesh
+	ground.material_override = ground_material
+	ground.position = Vector3(local.x, 0.12, local.y)
+	parent.add_child(ground)
+	var trunk_material := StandardMaterial3D.new()
+	trunk_material.albedo_color = Color(0.25, 0.20, 0.14)
+	var crown_material := StandardMaterial3D.new()
+	crown_material.albedo_color = Color(0.18, 0.25, 0.17)
+	for corner_x in [-8.0, 8.0]:
+		for corner_z in [-8.0, 8.0]:
+			var tree := MeshInstance3D.new()
+			var trunk := CylinderMesh.new()
+			trunk.top_radius = 0.18
+			trunk.bottom_radius = 0.24
+			trunk.height = 2.4
+			tree.mesh = trunk
+			tree.material_override = trunk_material
+			tree.position = Vector3(local.x + corner_x, 1.35, local.y + corner_z)
+			parent.add_child(tree)
+			var crown := MeshInstance3D.new()
+			var foliage := SphereMesh.new()
+			foliage.radius = 1.5
+			foliage.height = 3.2
+			crown.mesh = foliage
+			crown.material_override = crown_material
+			crown.position = Vector3(local.x + corner_x, 3.0, local.y + corner_z)
+			parent.add_child(crown)
