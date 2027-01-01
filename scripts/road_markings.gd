@@ -51,10 +51,17 @@ static func _build_grid_family_paint(rect: Rect2, direction: Vector2, normal: Ve
 				continue
 			var a: Vector2 = clipped[0]
 			var b: Vector2 = clipped[1]
-			if width >= 19.0:
+			if width >= 28.0:
+				_add_solid(a, b, 0.18, 0.12, 0.0, yv, yi)
+				_add_solid(a, b, -0.18, 0.12, 0.0, yv, yi)
+				_add_dashes(a, b, 3.2, 0.12, 0.18, wv, wi)
+				_add_dashes(a, b, -3.2, 0.12, 0.18, wv, wi)
+				_add_solid(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
+				_add_solid(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
+			elif width >= 19.0:
 				_add_dashes(a, b, 0.16, 0.12, 0.18, wv, wi)
-				_add_dashes(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
-				_add_dashes(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
+				_add_solid(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
+				_add_solid(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
 			else:
 				_add_dashes(a, b, 0.0, 0.10, 0.18, wv, wi)
 
@@ -72,7 +79,14 @@ static func _build_ring_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt
 				continue
 			var p: Vector2 = clipped[0]
 			var q: Vector2 = clipped[1]
-			if width >= 19.0:
+			if width >= 28.0:
+				_add_solid(p, q, 0.18, 0.12, 0.0, yv, yi)
+				_add_solid(p, q, -0.18, 0.12, 0.0, yv, yi)
+				_add_dashes(p, q, 3.2, 0.12, 0.20, wv, wi)
+				_add_dashes(p, q, -3.2, 0.12, 0.20, wv, wi)
+				_add_solid(p, q, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
+				_add_solid(p, q, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
+			elif width >= 19.0:
 				_add_dashes(p, q, 0.0, 0.14, 0.20, wv, wi)
 				_add_solid(p, q, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
 				_add_solid(p, q, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
@@ -84,7 +98,10 @@ static func _build_radial_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedI
 		var clipped := _clip_segment(Vector2.ZERO, direction * 14500.0, rect.grow(1.0))
 		if clipped.is_empty():
 			continue
-		_add_dashes(clipped[0], clipped[1], 0.0, 0.16, 0.20, wv, wi)
+		_add_solid(clipped[0], clipped[1], 0.18, 0.12, 0.0, yv, yi)
+		_add_solid(clipped[0], clipped[1], -0.18, 0.12, 0.0, yv, yi)
+		_add_dashes(clipped[0], clipped[1], 3.2, 0.12, 0.20, wv, wi)
+		_add_dashes(clipped[0], clipped[1], -3.2, 0.12, 0.20, wv, wi)
 		_add_solid(clipped[0], clipped[1], 13.25, 0.10, 0.22, wv, wi)
 		_add_solid(clipped[0], clipped[1], -13.25, 0.10, 0.22, wv, wi)
 
