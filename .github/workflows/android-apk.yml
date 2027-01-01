@@ -84,6 +84,8 @@ jobs:
 
 
       - name: Install generated panoramic sky texture
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           mkdir -p assets/sky build
@@ -95,16 +97,23 @@ jobs:
           test "$(identify -format '%wx%h' assets/sky/sky_panorama.png)" = "2048x1024"
           test -s assets/sky/sky_panorama.png
           echo "Sky texture SHA-256: $(sha256sum assets/sky/sky_panorama.png | awk '{print $1}')"
-          # Keep the generated source asset in main so future builds are reproducible.
-          cd "$GITHUB_WORKSPACE"
-          test -d .git
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/sky/sky_panorama.png
-          if ! git diff --cached --quiet; then
-            git commit -m "Add generated panoramic sky texture [skip ci]"
-            git push origin HEAD:main
+          # Persist the generated image through GitHub's Contents API.
+          # The build runs inside a container where the host checkout's .git directory is not available.
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          CONTENT="$(base64 -w0 assets/sky/sky_panorama.png)"
+          EXISTING_SHA="$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" "$API/contents/assets/sky/sky_panorama.png?ref=main" 2>/dev/null | jq -r '.sha // empty' || true)"
+          if [ -n "$EXISTING_SHA" ]; then
+            jq -n --arg message "Add generated panoramic sky texture [skip ci]" --arg content "$CONTENT" --arg sha "$EXISTING_SHA" '{message:$message,content:$content,sha:$sha}' > build/sky-upload.json
+          else
+            jq -n --arg message "Add generated panoramic sky texture [skip ci]" --arg content "$CONTENT" '{message:$message,content:$content}' > build/sky-upload.json
           fi
+          curl -fsSL --retry 3 --retry-delay 2 -X PUT \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Content-Type: application/json" \
+            --data-binary @build/sky-upload.json \
+            "$API/contents/assets/sky/sky_panorama.png" >/dev/null
 
       - name: Prepare clean Android Gradle build directory
         run: |
