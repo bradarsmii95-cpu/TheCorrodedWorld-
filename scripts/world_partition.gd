@@ -14,6 +14,8 @@ var _map_overview_enabled := false
 
 var _player: Node3D
 var _active_regions: Dictionary = {}
+var _pending_regions: Array[Vector2i] = []
+var _wanted_regions: Dictionary = {}
 var _last_center: Vector2i = Vector2i(2147483647, 2147483647)
 
 func _ready() -> void:
@@ -32,6 +34,7 @@ func start_world() -> void:
 
 func _process(_delta: float) -> void:
 	_update_streaming(false)
+	_load_next_region()
 
 func set_map_overview(enabled: bool) -> void:
 	if _map_overview_enabled == enabled:
@@ -51,6 +54,7 @@ func _update_streaming(force: bool) -> void:
 	_last_center = center
 
 	var wanted: Dictionary = {}
+	var missing: Array[Vector2i] = []
 	var active_radius := map_overview_load_radius if _map_overview_enabled else load_radius
 	for x in range(center.x - active_radius, center.x + active_radius + 1):
 		for z in range(center.y - active_radius, center.y + active_radius + 1):
@@ -59,11 +63,30 @@ func _update_streaming(force: bool) -> void:
 			var coordinate := Vector2i(x, z)
 			wanted[coordinate] = true
 			if not _active_regions.has(coordinate):
-				_load_region(coordinate)
+				missing.append(coordinate)
+
+	_wanted_regions = wanted
+	_pending_regions.clear()
+	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return Vector2(a.x - center.x, a.y - center.y).length_squared() < Vector2(b.x - center.x, b.y - center.y).length_squared()
+	)
+
+	# Keep the player's current block available immediately; build the expanded
+	# map neighborhood incrementally instead of instantiating hundreds at once.
+	if not _active_regions.has(center) and _wanted_regions.has(center):
+		_load_region(center)
+		_pending_regions.erase(center)
 
 	for coordinate in _active_regions.keys():
 		if not wanted.has(coordinate):
 			_unload_region(coordinate)
+
+func _load_next_region() -> void:
+	if _pending_regions.is_empty():
+		return
+	var coordinate := _pending_regions.pop_front()
+	if _wanted_regions.has(coordinate) and not _active_regions.has(coordinate):
+		_load_region(coordinate)
 
 func _load_region(coordinate: Vector2i) -> void:
 	var packed_scene: PackedScene
