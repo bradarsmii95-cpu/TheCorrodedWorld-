@@ -18,27 +18,24 @@ static func build(parent: Node3D, coordinate: Vector2i, seed_value: int) -> void
 	var axis_a := Vector2(cos(GRID_ANGLE), sin(GRID_ANGLE))
 	var axis_b := Vector2(-sin(GRID_ANGLE), cos(GRID_ANGLE))
 	var placed := 0
-	# A staggered 7 x 7 parcel search fills the block without laying buildings
-	# over arterial, collector, local, ring or radial carriageways.
-	for row in range(7):
-		for column in range(7):
-			var jitter_x := rng.randf_range(-3.0, 3.0)
-			var jitter_z := rng.randf_range(-3.0, 3.0)
-			var local := axis_a * (-78.0 + float(column) * 26.0 + jitter_x) + axis_b * (-78.0 + float(row) * 26.0 + jitter_z)
-			if coordinate == TOWER_REGION and local.length() < 43.0:
-				continue
-			var world := Vector2(origin.x + local.x, origin.z + local.y)
-			var footprint := Vector2(rng.randf_range(15.0, 22.0), rng.randf_range(16.0, 24.0))
-			if not _parcel_clear(world, footprint):
-				continue
-			if rng.randf() < _courtyard_chance(zone):
-				_add_courtyard(parent, local, rng, placed)
-			else:
-				_add_building(parent, local, footprint, zone, rng, placed)
-			placed += 1
-			if placed >= 24:
-				break
-		if placed >= 24:
+	var occupied: Array[Dictionary] = []
+	# Scatter parcels inside the irregular street network instead of filling a
+	# rigid 7 x 7 matrix. Candidate order is seeded, so streamed blocks stay stable.
+	for attempt in range(180):
+		var local := Vector2(rng.randf_range(-88.0, 88.0), rng.randf_range(-88.0, 88.0))
+		if coordinate == TOWER_REGION and local.length() < 43.0:
+			continue
+		var world := Vector2(origin.x + local.x, origin.z + local.y)
+		var footprint := Vector2(rng.randf_range(12.0, 24.0), rng.randf_range(13.0, 26.0))
+		if not _parcel_clear(world, footprint) or _overlaps_existing(local, footprint, occupied):
+			continue
+		if rng.randf() < _courtyard_chance(zone):
+			_add_courtyard(parent, local, rng, placed)
+		else:
+			_add_building(parent, local, footprint, zone, rng, placed)
+		occupied.append({"position": local, "footprint": footprint})
+		placed += 1
+		if placed >= 18:
 			break
 
 static func _zone_for_radius(radius: float) -> int:
@@ -54,30 +51,60 @@ static func _courtyard_chance(zone: int) -> float:
 	return [0.04, 0.08, 0.19, 0.12][zone]
 
 static func _parcel_clear(point: Vector2, footprint: Vector2) -> bool:
-	var clearance_radius := footprint.length() * 0.5 + ROAD_CLEARANCE
-	var direction_a := Vector2(cos(GRID_ANGLE), sin(GRID_ANGLE))
-	var direction_b := Vector2(-sin(GRID_ANGLE), cos(GRID_ANGLE))
-	for family in range(2):
-		var normal := direction_b if family == 0 else direction_a
-		var offset := point.dot(normal)
-		var band := 0
-		while band < DISTRICT_RADII.size() - 1 and absf(offset) > DISTRICT_RADII[band]:
-			band += 1
-		var spacing: float = GRID_SPACINGS[band]
-		var line_index := roundi(offset / spacing)
-		var line_distance := absf(offset - float(line_index) * spacing)
-		var road_width := 28.0 if posmod(line_index, 5) == 0 else (19.0 if posmod(line_index, 2) == 0 else (8.0 if band < 3 else 6.0))
-		if line_distance < road_width * 0.5 + clearance_radius:
-			return false
-	for ring_radius in RING_RADII:
-		if absf(point.length() - ring_radius) < 14.0 + clearance_radius:
-			return false
-	for route in range(8):
-		var angle := TAU * float(route) / 8.0 + GRID_ANGLE * 0.5
+	var clearance := footprint.length() * 0.38 + ROAD_CLEARANCE
+	var district := Vector2i(floori((point.x + 10000.0) / 1000.0), floori((point.y + 10000.0) / 1000.0))
+	var center := Vector2(-9500.0 + float(district.x) * 1000.0, -9500.0 + float(district.y) * 1000.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("district-road:%d:%d" % [district.x, district.y])
+	var base_angle := atan2(center.y, center.x) * 0.16 + rng.randf_range(-0.48, 0.48)
+	var family_angles: Array[float] = [base_angle, base_angle + PI * 0.5 + rng.randf_range(-0.20, 0.20), base_angle + PI * 0.25 + rng.randf_range(-0.16, 0.16)]
+	var relative := point - center
+	for family in range(family_angles.size()):
+		var angle: float = family_angles[family]
 		var direction := Vector2(cos(angle), sin(angle))
-		if point.dot(direction) > 0.0 and absf(point.x * direction.y - point.y * direction.x) < 14.0 + clearance_radius:
+		var normal := Vector2(-direction.y, direction.x)
+		var along := relative.dot(direction)
+		var across := relative.dot(normal)
+		for lane_index in range(4):
+			var offset := [-365.0, -135.0, 115.0, 355.0][lane_index]
+			var line_rng := RandomNumberGenerator.new()
+			line_rng.seed = hash("district-line:%d:%d:%d:%d" % [district.x, district.y, family, lane_index])
+			offset += line_rng.randf_range(-48.0, 48.0)
+			var phase := line_rng.randf_range(0.0, TAU)
+			var amplitude := line_rng.randf_range(12.0, 44.0)
+			var bend := sin(along / 205.0 + phase) * amplitude + sin(along / 83.0 + phase * 1.7) * amplitude * 0.18
+			var width := 9.0 if family == 2 else (12.0 if lane_index % 2 == 0 else 8.0)
+			if absf(across - offset - bend) < width * 0.5 + clearance:
+				return false
+	for route in range(8):
+		var angle := TAU * float(route) / 8.0 + 0.12
+		var direction := Vector2(cos(angle), sin(angle))
+		var normal := Vector2(-direction.y, direction.x)
+		var distance := relative.dot(direction)
+		if distance > 0.0:
+			var bend := sin(distance / 1750.0 + float(route) * 1.71) * 190.0 + sin(distance / 610.0 + float(route) * 1.71 * 0.7) * 38.0
+			if absf(relative.dot(normal) - bend) < 12.5 + clearance:
+				return false
+	for ring_index in range(3):
+		var radius := [2350.0, 4750.0, 7150.0][ring_index]
+		var phase := float(ring_index) * 1.37
+		var angle := atan2(point.y, point.x)
+		var radial := radius + sin(angle * 5.0 + phase) * (75.0 + float(ring_index) * 18.0) + sin(angle * 9.0 - phase) * 26.0
+		var x_scale := 1.0 + 0.10 * sin(phase + 0.4)
+		var z_scale := 0.92 + 0.12 * cos(phase + 0.8)
+		var adjusted_radius := Vector2(point.x / x_scale, point.y / z_scale).length()
+		if absf(adjusted_radius - radial) < 11.0 + clearance:
 			return false
 	return true
+
+static func _overlaps_existing(local: Vector2, footprint: Vector2, occupied: Array[Dictionary]) -> bool:
+	for parcel in occupied:
+		var other_position: Vector2 = parcel["position"]
+		var other_footprint: Vector2 = parcel["footprint"]
+		var minimum_distance := (footprint + other_footprint).length() * 0.34 + 3.0
+		if local.distance_to(other_position) < minimum_distance:
+			return true
+	return false
 
 static func _add_building(parent: Node3D, local: Vector2, footprint: Vector2, zone: int, rng: RandomNumberGenerator, index: int) -> void:
 	var floors := _choose_floors(zone, rng)
