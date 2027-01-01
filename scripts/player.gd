@@ -3,6 +3,7 @@ extends CharacterBody3D
 @export var move_speed: float = 4.0
 @export var gravity: float = 18.0
 @export var jump_height: float = 1.1
+@export var step_height: float = 0.34
 @export var mouse_sensitivity: float = 0.0025
 @export var touch_sensitivity: float = 0.0035
 @export var gamepad_look_speed: float = 2.2
@@ -30,6 +31,9 @@ var _visual_body: Node3D
 func _ready() -> void:
 	touch_controls.look_delta.connect(_on_touch_look)
 	_build_survivor_body()
+	# A little recovery margin prevents the capsule catching on triangle seams.
+	safe_margin = 0.04
+	floor_snap_length = 0.38
 	_visual_body.visible = false
 	camera.position = _camera_base_position
 	set_physics_process(false)
@@ -125,8 +129,29 @@ func _physics_process(delta: float) -> void:
 	if look_axis.length() > 0.16:
 		_apply_look(look_axis * gamepad_look_speed * delta)
 
+	# Automatically climb low steps/door thresholds instead of sticking against them.
+	if is_on_floor() and not _flight_mode and Vector2(velocity.x, velocity.z).length_squared() > 0.01:
+		_try_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	move_and_slide()
 	_update_body_facing(move_direction, delta)
+
+
+func _try_step_up(horizontal_motion: Vector3) -> void:
+	if horizontal_motion.length_squared() < 0.000001:
+		return
+	# Only step when the normal horizontal move is actually obstructed.
+	if not test_move(global_transform, horizontal_motion):
+		return
+	var up_motion := Vector3.UP * step_height
+	if test_move(global_transform, up_motion):
+		return
+	var raised_transform := global_transform.translated(up_motion)
+	# The raised capsule must clear the obstacle and land on a surface ahead.
+	if test_move(raised_transform, horizontal_motion):
+		return
+	if not test_move(raised_transform, Vector3.DOWN * (step_height + floor_snap_length)):
+		return
+	global_position.y += step_height
 
 func _process(delta: float) -> void:
 	if _map_mode:
