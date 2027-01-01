@@ -92,6 +92,25 @@ static func _build_ring_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt
 				_add_solid(p, q, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
 				_add_solid(p, q, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
 
+static func _add_ring_dashes(radius: float, segment: int, lateral: float, stripe_width: float, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var period := DASH_LENGTH + DASH_GAP
+	var arc_length := TAU * radius
+	var segment_start := arc_length * float(segment) / float(RING_SEGMENTS)
+	var segment_end := arc_length * float(segment + 1) / float(RING_SEGMENTS)
+	var cursor := floorf(segment_start / period) * period
+	while cursor < segment_end:
+		var dash_start := maxf(cursor, segment_start)
+		var dash_end := minf(cursor + DASH_LENGTH, segment_end)
+		if dash_end - dash_start > 0.01:
+			var angle_a := dash_start / radius
+			var angle_b := dash_end / radius
+			var paint_radius := radius + lateral
+			var a := Vector2(cos(angle_a), sin(angle_a)) * paint_radius
+			var b := Vector2(cos(angle_b), sin(angle_b)) * paint_radius
+			var tangent := Vector2(-sin((angle_a + angle_b) * 0.5), cos((angle_a + angle_b) * 0.5))
+			_add_quad(a, b, tangent, stripe_width, vertices, indices)
+		cursor += period
+
 static func _build_radial_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
 	for route in range(RADIAL_ROUTES):
 		var angle := TAU * float(route) / float(RADIAL_ROUTES) + GRID_ANGLE * 0.5
@@ -237,3 +256,17 @@ static func _add_crosswalk_and_stopline(center: Vector2, road_direction: Vector2
 		var stop_a: Vector2 = stop_center - lateral * (half_road - 0.45)
 		var stop_b: Vector2 = stop_center + lateral * (half_road - 0.45)
 		_add_quad(stop_a, stop_b, road_direction, 0.32, vertices, indices)
+		if road_width >= 19.0:
+			var travel := -road_direction * approach
+			var travel_right := Vector2(-travel.y, travel.x)
+			var arrow_center := center + road_direction * (approach * (crossing_road_width * 0.5 + 13.0)) + travel_right * 4.2
+			_add_direction_arrow(arrow_center, travel, vertices, indices)
+
+static func _add_direction_arrow(center: Vector2, direction: Vector2, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+	var side := Vector2(-direction.y, direction.x)
+	var tail := center - direction * 1.15
+	var tip := center + direction * 1.25
+	var head_base := center + direction * 0.25
+	_add_quad(tail, head_base, side, 0.18, vertices, indices)
+	_add_quad(tip, head_base + side * 0.78, direction, 0.18, vertices, indices)
+	_add_quad(tip, head_base - side * 0.78, direction, 0.18, vertices, indices)
