@@ -29,6 +29,7 @@ static func _build_city_grid(parent: Node3D, rect: Rect2) -> void:
 	var direction_b := Vector2(-sin(GRID_ANGLE), cos(GRID_ANGLE))
 	_build_grid_family(parent, rect, direction_a, direction_b)
 	_build_grid_family(parent, rect, direction_b, direction_a)
+	_build_grid_junctions(parent, rect, direction_a, direction_b)
 
 static func _build_grid_family(parent: Node3D, rect: Rect2, direction: Vector2, normal: Vector2) -> void:
 	var map_radius := 15000.0
@@ -67,6 +68,45 @@ static func _build_radial_roads(parent: Node3D, rect: Rect2) -> void:
 		var angle := TAU * float(route) / float(RADIAL_ROUTES) + GRID_ANGLE * 0.5
 		var direction := Vector2(cos(angle), sin(angle))
 		_add_clipped_road(parent, rect, Vector2.ZERO, direction * reach, 28.0, ARTERIAL)
+
+static func _build_grid_junctions(parent: Node3D, rect: Rect2, direction_a: Vector2, direction_b: Vector2) -> void:
+	var lines: Array[Dictionary] = _grid_lines()
+	for line_a in lines:
+		for line_b in lines:
+			var point: Vector2 = direction_b * float(line_a["offset"]) + direction_a * float(line_b["offset"])
+			if rect.has_point(point):
+				var radius: float = maxf(float(line_a["width"]), float(line_b["width"])) * 0.5
+				_add_round_junction(parent, point, radius)
+
+static func _grid_lines() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for band in range(DISTRICT_RADII.size()):
+		var inner_radius: float = 0.0 if band == 0 else DISTRICT_RADII[band - 1]
+		var outer_radius: float = DISTRICT_RADII[band]
+		var spacing: float = GRID_SPACINGS[band]
+		var count := ceili(outer_radius / spacing)
+		for index in range(-count, count + 1):
+			var offset := float(index) * spacing
+			if absf(offset) <= inner_radius + 0.01 or absf(offset) > outer_radius + 0.01:
+				continue
+			var width := 28.0 if posmod(index, 5) == 0 else (19.0 if posmod(index, 2) == 0 else (8.0 if band < 3 else 6.0))
+			result.append({"offset": offset, "width": width})
+	return result
+
+static func _add_round_junction(parent: Node3D, point: Vector2, radius: float) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = 0.052
+	mesh.radial_segments = 32
+	mesh_instance.mesh = mesh
+	mesh_instance.position = Vector3(point.x - parent.position.x, ROAD_Y, point.y - parent.position.z)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = ARTERIAL if radius >= 14.0 else ASPHALT
+	material.roughness = 1.0
+	mesh_instance.material_override = material
+	parent.add_child(mesh_instance)
 
 static func _add_clipped_road(parent: Node3D, rect: Rect2, a: Vector2, b: Vector2, width: float, color: Color) -> void:
 	var clipped := _clip_segment(a, b, rect)
