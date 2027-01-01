@@ -26,6 +26,7 @@ const RELEASE_API := "https://api.github.com/repos/bradarsmii95-cpu/TheCorrodedW
 
 var movement: Vector2 = Vector2.ZERO
 var _movement_touch: int = -1
+var _run_button_touch: int = -1
 var _look_touch: int = -1
 var _look_last_position: Vector2 = Vector2.ZERO
 var _update_button: Button
@@ -732,9 +733,14 @@ func _gui_input(event: InputEvent) -> void:
 		_handle_map_gesture(event)
 		return
 	var center := Vector2(size.x * joystick_anchor.x, size.y * joystick_anchor.y)
+	var run_center := center + Vector2(0.0, -joystick_radius * 2.0)
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if event.position.distance_to(center) <= joystick_radius * 1.5:
+			if event.position.distance_to(run_center) <= joystick_radius * 0.78:
+				if _run_button_touch == -1:
+					_run_button_touch = event.index
+					_toggle_run_mode()
+			elif event.position.distance_to(center) <= joystick_radius * 1.5:
 				if _movement_touch == -1:
 					_movement_touch = event.index
 					_update_movement(event.position, center)
@@ -742,7 +748,9 @@ func _gui_input(event: InputEvent) -> void:
 				_look_touch = event.index
 				_look_last_position = event.position
 		else:
-			if event.index == _movement_touch:
+			if event.index == _run_button_touch:
+				_run_button_touch = -1
+			elif event.index == _movement_touch:
 				_movement_touch = -1
 				if not _run_mode:
 					movement = Vector2.ZERO
@@ -791,15 +799,13 @@ func _handle_map_gesture(event: InputEvent) -> void:
 	_map_last_angle = angle
 
 func _update_movement(position: Vector2, center: Vector2) -> void:
-	var input_vector := ((position - center) / joystick_radius).limit_length(1.0)
-	if _run_mode and input_vector.length() < 0.18:
-		queue_redraw()
-		return
-	movement = input_vector
-	if movement.y <= -0.82 and movement.length() >= 0.82:
-		_set_run_mode(true)
-	elif _run_mode and movement.y >= 0.35:
-		_set_run_mode(false)
+	movement = ((position - center) / joystick_radius).limit_length(1.0)
+	queue_redraw()
+
+func _toggle_run_mode() -> void:
+	_set_run_mode(not _run_mode)
+	if not _run_mode:
+		movement = Vector2.ZERO
 	queue_redraw()
 
 func _set_run_mode(enabled: bool) -> void:
@@ -815,17 +821,16 @@ func _draw() -> void:
 	var base_color := Color(0.12, 0.15, 0.13, joystick_opacity * 0.78)
 	var rim_color := Color(0.76, 0.79, 0.72, joystick_opacity)
 	var knob_color := Color(0.88, 0.90, 0.83, minf(1.0, joystick_opacity + 0.18))
-	# Layered virtual stick with a dedicated sprint-lock sector at the top.
+	# Separate auto-walk / sprint-lock button above the movement stick.
+	var run_center := center + Vector2(0.0, -joystick_radius * 2.0)
+	var run_color := Color(1.0, 0.48, 0.13, 0.98) if _run_mode else rim_color
+	draw_circle(run_center, joystick_radius * 0.72, Color(0.08, 0.10, 0.09, 0.92))
+	draw_arc(run_center, joystick_radius * 0.72, 0.0, TAU, 48, run_color, 3.0)
+	draw_string(ThemeDB.fallback_font, run_center + Vector2(-24.0, 5.0), "АВТО", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 15, run_color)
+	# Movement stick controls direction only.
 	draw_circle(center, joystick_radius, base_color)
 	draw_arc(center, joystick_radius, 0.0, TAU, 64, rim_color, 3.0)
 	draw_arc(center, joystick_radius * 0.82, 0.0, TAU, 64, Color(0.65, 0.69, 0.62, joystick_opacity * 0.55), 1.5)
-	var sprint_color := Color(1.0, 0.48, 0.13, 0.98) if _run_mode else Color(0.78, 0.81, 0.74, joystick_opacity * 0.85)
-	var sprint_center := center + Vector2(0.0, -joystick_radius * 0.72)
-	draw_circle(sprint_center, joystick_radius * 0.19, Color(0.08, 0.10, 0.09, 0.92))
-	draw_arc(sprint_center, joystick_radius * 0.19, 0.0, TAU, 32, sprint_color, 2.5)
-	draw_string(ThemeDB.fallback_font, sprint_center + Vector2(-7.0, 5.0), ">>", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, sprint_color)
-	if _run_mode:
-		draw_arc(center, joystick_radius * 1.08, -PI * 0.78, -PI * 0.22, 32, sprint_color, 4.0)
 	var knob_offset := movement * joystick_radius * 0.62 if _movement_touch != -1 else Vector2.ZERO
 	draw_circle(center + knob_offset, joystick_radius * 0.40, knob_color)
 	draw_arc(center + knob_offset, joystick_radius * 0.40, 0.0, TAU, 48, Color(0.12, 0.15, 0.13, 0.92), 2.0)
