@@ -140,7 +140,7 @@ func _build_interior() -> void:
 		var base_y := float(floor_index) * FLOOR_TO_FLOOR
 		# Corridor walls with door gaps at the four apartment entries.
 		for side in [-1.0, 1.0]:
-			var x := cx + side * 1.28
+			var x: float = cx + float(side) * 1.28
 			_box("interior", Vector3(0.12, 2.72, 4.2), Vector3(x, base_y + 1.60, -7.9))
 			_box("interior", Vector3(0.12, 2.72, 4.0), Vector3(x, base_y + 1.60, -0.5))
 			_box("interior", Vector3(0.12, 2.72, 3.2), Vector3(x, base_y + 1.60, 4.9))
