@@ -103,9 +103,26 @@ static func _build_radial_overpass(parent: Node3D, rect: Rect2, origin: Vector3,
 		var distance_b := minf(14500.0, distance_a + step)
 		var a := direction * distance_a
 		var b := direction * distance_b
+		var height_a := _overpass_height(distance_a)
+		var height_b := _overpass_height(distance_b)
 		if _segment_near_rect(a, b, rect, 14.1):
-			_append_ribbon_profile(a, b, 28.0, _overpass_height(distance_a), _overpass_height(distance_b), rect, origin, vertices, indices)
+			_append_ribbon_profile(a, b, 28.0, height_a, height_b, rect, origin, vertices, indices)
+		var midpoint := (a + b) * 0.5
+		if (height_a > 0.01 or height_b > 0.01) and rect.has_point(midpoint):
+			_add_overpass_deck_collision(parent, midpoint, b - a, (height_a + height_b) * 0.5, origin)
 	_add_overpass_piers(parent, rect, origin, direction)
+
+static func _add_overpass_deck_collision(parent: Node3D, midpoint: Vector2, segment: Vector2, elevation: float, origin: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = "RadialOverpassDeckCollision"
+	body.position = Vector3(midpoint.x - origin.x, ROAD_Y + elevation - 0.10, midpoint.y - origin.z)
+	body.rotation.y = -atan2(segment.x, segment.y)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(28.0, 0.20, segment.length() + 0.2)
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
 
 static func _overpass_height(distance: float) -> float:
 	if distance < 4600.0 or distance > 5000.0:
