@@ -57,12 +57,7 @@ func _build_structure() -> void:
 		Vector3(0.0, FLOOR_COUNT * FLOOR_TO_FLOOR + 0.175, 0.0))
 	_box("trim", Vector3(BUILDING_WIDTH + 0.9, 0.55, BUILDING_DEPTH + 0.9),
 		Vector3(0.0, FLOOR_COUNT * FLOOR_TO_FLOOR + 0.62, 0.0))
-	# Roof parapet and vertical facade ribs.
-	for x in range(-23, 24, 4):
-		_box("trim", Vector3(0.18, FLOOR_COUNT * FLOOR_TO_FLOOR, 0.28),
-			Vector3(float(x), FLOOR_COUNT * FLOOR_TO_FLOOR * 0.5, FRONT_Z - 0.02))
-		_box("trim", Vector3(0.18, FLOOR_COUNT * FLOOR_TO_FLOOR, 0.28),
-			Vector3(float(x), FLOOR_COUNT * FLOOR_TO_FLOOR * 0.5, REAR_Z + 0.02))
+	# Clean facade: no decorative vertical ribs or horizontal grid bands.
 
 func _build_facade_section(section_x: float, base_y: float, section: int) -> void:
 	var wall_y := base_y + 1.60
@@ -77,16 +72,10 @@ func _build_facade_section(section_x: float, base_y: float, section: int) -> voi
 			_box("concrete", Vector3(1.05, 2.96, 0.24), Vector3(bay_x - 1.58, wall_y, FRONT_Z))
 			_box("concrete", Vector3(1.05, 2.96, 0.24), Vector3(bay_x + 1.58, wall_y, FRONT_Z))
 			_box("trim", Vector3(2.10, 0.18, 0.30), Vector3(bay_x, 2.91, FRONT_Z))
-			_box("glass", Vector3(0.34, 2.25, 0.08), Vector3(bay_x - 0.86, 1.30, FRONT_Z - 0.08))
-			_box("glass", Vector3(0.34, 2.25, 0.08), Vector3(bay_x + 0.86, 1.30, FRONT_Z - 0.08))
+			# Leave the full entrance aperture physically and visually unobstructed.
 		else:
 			_add_window_bay(bay_x, wall_y, FRONT_Z, false)
 		_add_window_bay(bay_x, wall_y, REAR_Z, true)
-	# Continuous horizontal spandrels keep the facade structurally legible.
-	_box("trim", Vector3(SECTION_WIDTH, 0.16, 0.32), Vector3(section_x, base_y + 0.38, FRONT_Z))
-	_box("trim", Vector3(SECTION_WIDTH, 0.16, 0.32), Vector3(section_x, base_y + 2.83, FRONT_Z))
-	_box("trim", Vector3(SECTION_WIDTH, 0.16, 0.32), Vector3(section_x, base_y + 0.38, REAR_Z))
-	_box("trim", Vector3(SECTION_WIDTH, 0.16, 0.32), Vector3(section_x, base_y + 2.83, REAR_Z))
 
 func _add_window_bay(x: float, y: float, z: float, rear: bool) -> void:
 	var sign := 1.0 if rear else -1.0
@@ -94,7 +83,7 @@ func _add_window_bay(x: float, y: float, z: float, rear: bool) -> void:
 	_box("concrete", Vector3(0.58, 2.96, 0.24), Vector3(x + 1.31, y, z))
 	_box("concrete", Vector3(2.05, 0.56, 0.24), Vector3(x, y - 1.20, z))
 	_box("concrete", Vector3(2.05, 0.46, 0.24), Vector3(x, y + 1.25, z))
-	_box("glass", Vector3(2.02, 1.82, 0.075), Vector3(x, y + 0.02, z + sign * 0.10))
+	_box("glass", Vector3(2.04, 1.94, 0.075), Vector3(x, y + 0.05, z + sign * 0.10))
 	_box("metal", Vector3(2.12, 0.07, 0.42), Vector3(x, y - 0.30, z + sign * 0.20))
 
 func _build_cores() -> void:
@@ -197,6 +186,9 @@ func _commit_geometry() -> void:
 		add_child(visual)
 		# One merged static collision per material keeps the tower walkable without
 		# creating hundreds of individual physics bodies.
+		# Glass is visual-only: panes must never block doors, windows, or movement.
+		if kind == "glass":
+			continue
 		var shape := mesh.create_trimesh_shape()
 		if shape != null:
 			var body := StaticBody3D.new()
