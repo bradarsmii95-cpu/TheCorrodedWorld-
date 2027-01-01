@@ -35,11 +35,12 @@ func save_region_state() -> bool:
 func _ready() -> void:
 	_create_region_floor()
 	RoadNetwork.build(self, region_coordinate)
-	if region_coordinate == WorldLayout.CITY_START_REGION:
+	if region_coordinate == WorldLayout.RESIDENTIAL_TOWER_REGION:
 		var tower := Node3D.new()
 		tower.name = "ResidentialTower16F"
-		tower.position = Vector3(0.0, 0.0, -42.0)
-		tower.rotation.y = PI
+		# Put the tower in the clear block east of spawn, away from radial roads.
+		tower.position = Vector3.ZERO
+		tower.rotation.y = PI * 0.5
 		tower.set_script(ResidentialTower)
 		add_child(tower)
 
