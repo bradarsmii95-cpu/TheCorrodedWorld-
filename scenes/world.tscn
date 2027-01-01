@@ -10,9 +10,11 @@
 [ext_resource type="Script" path="res://scripts/game_flow.gd" id="8_game_flow"]
 [ext_resource type="Script" path="res://scripts/day_night_controller.gd" id="11_day_night"]
 [ext_resource type="Texture2D" path="res://assets/sky/sky_panorama.png" id="12_sky"]
+[ext_resource type="Shader" path="res://shaders/seamless_sky.gdshader" id="13_sky_shader"]
 
-[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_world"]
-panorama = ExtResource("12_sky")
+[sub_resource type="ShaderMaterial" id="PanoramaSkyMaterial_world"]
+shader = ExtResource("13_sky_shader")
+shader_parameter/sky_texture = ExtResource("12_sky")
 
 [sub_resource type="Sky" id="Sky_world"]
 sky_material = SubResource("PanoramaSkyMaterial_world")
