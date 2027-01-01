@@ -744,8 +744,8 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			if event.index == _movement_touch:
 				_movement_touch = -1
-				movement = Vector2.ZERO
-				_set_run_mode(false)
+				if not _run_mode:
+					movement = Vector2.ZERO
 				queue_redraw()
 			elif event.index == _look_touch:
 				_look_touch = -1
@@ -791,9 +791,15 @@ func _handle_map_gesture(event: InputEvent) -> void:
 	_map_last_angle = angle
 
 func _update_movement(position: Vector2, center: Vector2) -> void:
-	movement = ((position - center) / joystick_radius).limit_length(1.0)
-	if movement.y <= -0.82:
+	var input_vector := ((position - center) / joystick_radius).limit_length(1.0)
+	if _run_mode and input_vector.length() < 0.18:
+		queue_redraw()
+		return
+	movement = input_vector
+	if movement.y <= -0.82 and movement.length() >= 0.82:
 		_set_run_mode(true)
+	elif _run_mode and movement.y >= 0.35:
+		_set_run_mode(false)
 	queue_redraw()
 
 func _set_run_mode(enabled: bool) -> void:
@@ -806,14 +812,20 @@ func _draw() -> void:
 	if not _game_active or _menu_overlay.visible:
 		return
 	var center := Vector2(size.x * joystick_anchor.x, size.y * joystick_anchor.y)
-	var base_color := Color(0.72, 0.76, 0.72, joystick_opacity)
-	var knob_color := Color(0.90, 0.92, 0.88, minf(1.0, joystick_opacity + 0.12))
+	var base_color := Color(0.12, 0.15, 0.13, joystick_opacity * 0.78)
+	var rim_color := Color(0.76, 0.79, 0.72, joystick_opacity)
+	var knob_color := Color(0.88, 0.90, 0.83, minf(1.0, joystick_opacity + 0.18))
+	# Layered virtual stick with a dedicated sprint-lock sector at the top.
 	draw_circle(center, joystick_radius, base_color)
-	draw_arc(center, joystick_radius, 0.0, TAU, 48, Color(0.12, 0.15, 0.13, joystick_opacity), 3.0)
-	draw_circle(center + movement * joystick_radius * 0.62, joystick_radius * 0.43, knob_color)
-	if _movement_touch != -1:
-		var run_marker := center + Vector2(0.0, -joystick_radius * 0.51)
-		var marker_color := Color(1.0, 0.55, 0.18, 0.95) if _run_mode else Color(0.92, 0.94, 0.86, 0.72)
-		draw_circle(run_marker, 15.0, marker_color)
-		draw_arc(run_marker, 19.0, 0.0, TAU, 32, Color(0.12, 0.15, 0.13, 0.9), 2.0)
-		draw_string(ThemeDB.fallback_font, run_marker + Vector2(22.0, 5.0), "БЕГ", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 13, marker_color)
+	draw_arc(center, joystick_radius, 0.0, TAU, 64, rim_color, 3.0)
+	draw_arc(center, joystick_radius * 0.82, 0.0, TAU, 64, Color(0.65, 0.69, 0.62, joystick_opacity * 0.55), 1.5)
+	var sprint_color := Color(1.0, 0.48, 0.13, 0.98) if _run_mode else Color(0.78, 0.81, 0.74, joystick_opacity * 0.85)
+	var sprint_center := center + Vector2(0.0, -joystick_radius * 0.72)
+	draw_circle(sprint_center, joystick_radius * 0.19, Color(0.08, 0.10, 0.09, 0.92))
+	draw_arc(sprint_center, joystick_radius * 0.19, 0.0, TAU, 32, sprint_color, 2.5)
+	draw_string(ThemeDB.fallback_font, sprint_center + Vector2(-7.0, 5.0), ">>", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, sprint_color)
+	if _run_mode:
+		draw_arc(center, joystick_radius * 1.08, -PI * 0.78, -PI * 0.22, 32, sprint_color, 4.0)
+	var knob_offset := movement * joystick_radius * 0.62 if _movement_touch != -1 else Vector2.ZERO
+	draw_circle(center + knob_offset, joystick_radius * 0.40, knob_color)
+	draw_arc(center + knob_offset, joystick_radius * 0.40, 0.0, TAU, 48, Color(0.12, 0.15, 0.13, 0.92), 2.0)
