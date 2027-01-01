@@ -106,7 +106,7 @@ static func _append_ribbon(a: Vector2, b: Vector2, width: float, rect: Rect2, or
 	for point in polygon:
 		vertices.append(Vector3(point.x - origin.x, ROAD_Y, point.y - origin.z))
 	for index in range(1, polygon.size() - 1):
-		indices.append_array(PackedInt32Array([base, base + index, base + index + 1]))
+		indices.append_array(PackedInt32Array([base, base + index + 1, base + index]))
 
 static func _clip_polygon(input: PackedVector2Array, rect: Rect2) -> PackedVector2Array:
 	var polygon := input
