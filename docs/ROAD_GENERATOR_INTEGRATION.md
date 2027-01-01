@@ -11,12 +11,12 @@ The project vendors the upstream Road Generator as a pinned Git submodule.
 
 ## How it fits this prototype
 
-The Road Generator remains installed and enabled for isolated editor experiments in `scenes/road_generator_lab.tscn`. Runtime city roads are generated directly as deterministic ArrayMesh ribbons inside each streamed 200 m region. This avoids relying on editor-oriented RoadContainer rebuild callbacks for dynamically-created roads. Each road fragment includes an asphalt surface, collision mesh, continuous edge paint, and dashed center markings. The city-wide descriptors are clipped into region-local coordinates before mesh creation.
+The pinned Road Generator is the active runtime road system. Each streamed 200 m region creates one `RoadManager` and deterministic `RoadContainer` / `RoadPoint` chains from the city-wide road descriptors. The addon generates the road surfaces, segment geometry and collision bodies; routes are clipped to region-local coordinates before their points are created. A separate lightweight overlay draws worn edge and center markings. Every road container receives the shared seamless corroded-asphalt material. The old hand-built asphalt ribbons and temporary guaranteed cross-road connectors have been removed.
 
 Next migration stages:
-1. Validate the runtime road mesh, collision, and markings on an Android device.
-2. Add proper junction geometry and intersection transitions.
-3. Add overpasses and grade separation where the city road hierarchy requires them.
-4. Keep district/building generation downstream of the authoritative road layout.
+1. Validate Road Generator road surfaces, collision and markings on an Android device.
+2. Add proper junction geometry and intersection transitions where streamed route fragments meet.
+3. Expand central blocks with parking areas, pedestrian plazas and service courts rather than oversized arterial roads.
+4. Add overpasses and grade separation only where the city road hierarchy requires them.
 
 The upstream addon is intentionally pinned to a release rather than tracking its development branch, so upstream changes cannot silently break the project.
