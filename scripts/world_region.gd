@@ -6,6 +6,7 @@ const REGION_FLOOR_SIZE: float = 200.0
 const FLOOR_THICKNESS: float = 0.2
 const RegionStateStore = preload("res://scripts/region_state_store.gd")
 const RoadNetwork = preload("res://scripts/road_network.gd")
+const ResidentialTower = preload("res://scripts/residential_tower.gd")
 
 var region_coordinate: Vector2i = Vector2i.ZERO
 var district_coordinate: Vector2i = Vector2i.ZERO
@@ -34,6 +35,12 @@ func save_region_state() -> bool:
 func _ready() -> void:
 	_create_region_floor()
 	RoadNetwork.build(self, region_coordinate)
+	if region_coordinate == WorldLayout.CITY_START_REGION:
+		var tower := Node3D.new()
+		tower.name = "ResidentialTower16F"
+		tower.position = Vector3(0.0, 0.0, 42.0)
+		tower.set_script(ResidentialTower)
+		add_child(tower)
 
 func _create_region_floor() -> void:
 	var material := StandardMaterial3D.new()
