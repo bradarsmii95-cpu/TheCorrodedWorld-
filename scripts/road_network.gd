@@ -16,6 +16,7 @@ const GRID_SPACINGS := [190.0, 220.0, 230.0, 260.0]
 const RING_RADII := [2400.0, 4800.0, 7200.0]
 const RING_SEGMENTS := 192
 const RADIAL_ROUTES := 8
+const RoadMarkings = preload("res://scripts/road_markings.gd")
 
 static func build(region: Node3D, coordinate: Vector2i) -> void:
 	var origin := WorldLayout.region_origin(coordinate)
@@ -23,6 +24,7 @@ static func build(region: Node3D, coordinate: Vector2i) -> void:
 	_build_city_grid(region, rect)
 	_build_ring_roads(region, rect)
 	_build_radial_roads(region, rect)
+	RoadMarkings.build(region, rect)
 
 static func _build_city_grid(parent: Node3D, rect: Rect2) -> void:
 	var direction_a := Vector2(cos(GRID_ANGLE), sin(GRID_ANGLE))
