@@ -29,7 +29,7 @@ static func build(parent: Node3D, coordinate: Vector2i, seed_value: int) -> void
 				continue
 			if created >= 13:
 				break
-			_add_parcel(parent, world, footprint, zone, rng, created)
+			_add_parcel(parent, world, origin, footprint, zone, rng, created)
 			created += 1
 		if created >= 13:
 			break
@@ -71,16 +71,17 @@ static func _parcel_clear(point: Vector2, footprint: Vector2, zone: int) -> bool
 			return false
 	return true
 
-static func _add_parcel(parent: Node3D, world: Vector2, footprint: Vector2, zone: int, rng: RandomNumberGenerator, index: int) -> void:
+static func _add_parcel(parent: Node3D, world: Vector2, origin: Vector3, footprint: Vector2, zone: int, rng: RandomNumberGenerator, index: int) -> void:
 	var height_min := [28.0, 18.0, 9.0, 6.0]
 	var height_max := [92.0, 54.0, 32.0, 22.0]
 	var height := rng.randf_range(height_min[zone], height_max[zone])
 	if zone == 0 and rng.randf() < 0.22:
 		height = rng.randf_range(105.0, 175.0)
 	var base := Color(0.30, 0.31, 0.29).lerp(Color(0.19, 0.22, 0.21), rng.randf() * 0.65)
+	var local := Vector2(local.x - origin.x, local.y - origin.z)
 	var building := StaticBody3D.new()
 	building.name = "UrbanBuilding_%02d" % index
-	building.position = Vector3(world.x, height * 0.5, world.y)
+	building.position = Vector3(local.x, height * 0.5, local.y)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(footprint.x, height, footprint.y)
@@ -97,9 +98,9 @@ static func _add_parcel(parent: Node3D, world: Vector2, footprint: Vector2, zone
 	mesh_instance.material_override = material
 	mesh_instance.position = building.position
 	parent.add_child(mesh_instance)
-	_add_facade_details(parent, world, footprint, height, zone, rng, index, base)
+	_add_facade_details(parent, local, footprint, height, zone, rng, index, base)
 
-static func _add_facade_details(parent: Node3D, world: Vector2, footprint: Vector2, height: float, zone: int, rng: RandomNumberGenerator, index: int, base: Color) -> void:
+static func _add_facade_details(parent: Node3D, local: Vector2, footprint: Vector2, height: float, zone: int, rng: RandomNumberGenerator, index: int, base: Color) -> void:
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.16, 0.23, 0.23)
 	glass.roughness = 0.35
