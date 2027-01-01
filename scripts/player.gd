@@ -24,12 +24,13 @@ var _saved_camera_pivot_rotation := Vector3.ZERO
 var _saved_camera_position := Vector3.ZERO
 var _jump_buffer_timer := 0.0
 var _camera_bob_time := 0.0
-var _camera_base_position := Vector3(0.0, 0.0, 4.2)
+var _camera_base_position := Vector3.ZERO
 var _visual_body: Node3D
 
 func _ready() -> void:
 	touch_controls.look_delta.connect(_on_touch_look)
 	_build_survivor_body()
+	_visual_body.visible = false
 	camera.position = _camera_base_position
 	set_physics_process(false)
 	set_process_unhandled_input(false)
