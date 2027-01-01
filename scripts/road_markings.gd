@@ -283,9 +283,9 @@ static func _add_crosswalk_and_stopline(center: Vector2, road_direction: Vector2
 		var stop_b: Vector2 = stop_center + lateral * (half_road - 0.45)
 		_add_quad(stop_a, stop_b, road_direction, 0.32, vertices, indices)
 		if road_width >= 19.0:
-			var travel := -road_direction * approach
-			var travel_right := Vector2(-travel.y, travel.x)
-			var arrow_center := center + road_direction * (approach * (crossing_road_width * 0.5 + 13.0)) + travel_right * 4.2
+			var travel: Vector2 = -road_direction * approach
+			var travel_right: Vector2 = Vector2(-travel.y, travel.x)
+			var arrow_center: Vector2 = center + road_direction * (approach * (crossing_road_width * 0.5 + 13.0)) + travel_right * 4.2
 			_add_direction_arrow(arrow_center, travel, vertices, indices)
 
 static func _add_direction_arrow(center: Vector2, direction: Vector2, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
