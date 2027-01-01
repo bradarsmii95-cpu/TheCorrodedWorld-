@@ -38,7 +38,8 @@ func _ready() -> void:
 	if region_coordinate == WorldLayout.CITY_START_REGION:
 		var tower := Node3D.new()
 		tower.name = "ResidentialTower16F"
-		tower.position = Vector3(0.0, 0.0, 42.0)
+		tower.position = Vector3(0.0, 0.0, -42.0)
+		tower.rotation.y = PI
 		tower.set_script(ResidentialTower)
 		add_child(tower)
 

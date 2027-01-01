@@ -77,7 +77,8 @@ func _build_facade_section(section_x: float, base_y: float, section: int) -> voi
 			_box("concrete", Vector3(1.05, 2.96, 0.24), Vector3(bay_x - 1.58, wall_y, FRONT_Z))
 			_box("concrete", Vector3(1.05, 2.96, 0.24), Vector3(bay_x + 1.58, wall_y, FRONT_Z))
 			_box("trim", Vector3(2.10, 0.18, 0.30), Vector3(bay_x, 2.91, FRONT_Z))
-			_box("glass", Vector3(1.75, 2.35, 0.08), Vector3(bay_x, 1.30, FRONT_Z - 0.08))
+			_box("glass", Vector3(0.34, 2.25, 0.08), Vector3(bay_x - 0.86, 1.30, FRONT_Z - 0.08))
+			_box("glass", Vector3(0.34, 2.25, 0.08), Vector3(bay_x + 0.86, 1.30, FRONT_Z - 0.08))
 		else:
 			_add_window_bay(bay_x, wall_y, FRONT_Z, false)
 		_add_window_bay(bay_x, wall_y, REAR_Z, true)
@@ -152,14 +153,14 @@ func _build_interior() -> void:
 			_box("interior", Vector3(0.12, 2.72, 3.2), Vector3(side * 5.2, base_y + 1.60, 3.9))
 		# Lobby / corridor floor finish and entrance vestibule.
 		_box("floor", Vector3(2.45, 0.035, 17.0), Vector3(0.0, base_y + 0.27, -1.0))
-		_box("metal", Vector3(2.1, 2.25, 0.10), Vector3(0.0, base_y + 1.35, -10.72))
+		
 		# Mailbox bank and electrical cabinet in the ground-floor lobby.
 		if floor_index == 0:
 			_box("metal", Vector3(1.45, 1.35, 0.34), Vector3(-0.88, 1.05, -8.9))
 			_box("metal", Vector3(0.48, 1.8, 0.42), Vector3(0.92, 1.30, -8.9))
 		# Door leaves are inset into the partition gaps, leaving visible passage openings.
 		for side in [-1.0, 1.0]:
-			for z in [-6.0, 2.0]:
+			for z in [-4.2, 2.4]:
 				_box("metal", Vector3(0.08, 2.08, 0.92), Vector3(side * 1.28, base_y + 1.30, z))
 
 func _box(kind: String, size: Vector3, center: Vector3, basis: Basis = Basis.IDENTITY) -> void:
