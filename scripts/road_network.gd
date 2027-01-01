@@ -88,10 +88,10 @@ static func _build_radial_roads(region: Node3D, rect: Rect2, origin: Vector3, av
 				_append_ribbon(clipped[0], clipped[1], 28.0, rect, origin, av, ai)
 
 static func _build_radial_overpass(parent: Node3D, rect: Rect2, origin: Vector3, direction: Vector2, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
-	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+	var corners: Array[Vector2] = [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
 	var min_distance := 14500.0
 	var max_distance := 0.0
-	for corner in corners:
+	for corner: Vector2 in corners:
 		var projection: float = corner.dot(direction)
 		min_distance = minf(min_distance, projection)
 		max_distance = maxf(max_distance, projection)
@@ -140,8 +140,8 @@ static func _add_overpass_piers(parent: Node3D, rect: Rect2, origin: Vector3, di
 	var pier_material := StandardMaterial3D.new()
 	pier_material.albedo_color = Color(0.24, 0.25, 0.23)
 	pier_material.roughness = 1.0
-	for distance in [4750.0, 4850.0]:
-		for side in [-1.0, 1.0]:
+	for distance: float in [4750.0, 4850.0]:
+		for side: float in [-1.0, 1.0]:
 			var point := direction * distance + lateral * side * 15.5
 			if not rect.has_point(point):
 				continue
