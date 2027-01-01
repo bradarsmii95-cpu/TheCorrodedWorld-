@@ -52,7 +52,7 @@ static func _build_grid_family_paint(rect: Rect2, direction: Vector2, normal: Ve
 				continue
 			var a: Vector2 = clipped[0]
 			var b: Vector2 = clipped[1]
-			_add_grid_segment_paint(a, b, direction, width, normal, other_family_normal, wv, wi, yv, yi)
+			_add_grid_segment_paint(a, b, direction, width, normal, direction, wv, wi, yv, yi)
 
 static func _add_grid_segment_paint(a: Vector2, b: Vector2, direction: Vector2, width: float, normal: Vector2, other_family_normal: Vector2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
 	var length := a.distance_to(b)
@@ -116,7 +116,7 @@ static func _build_ring_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt
 				_add_solid(p, q, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
 				_add_solid(p, q, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
 
-static func _add_ring_dashes(radius: float, segment: int, lateral: float, stripe_width: float, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
+static func _add_ring_dashes(radius: float, segment: int, lateral: float, stripe_width: float, rect: Rect2, vertices: PackedVector3Array, indices: PackedInt32Array) -> void:
 	var period := DASH_LENGTH + DASH_GAP
 	var arc_length := TAU * radius
 	var segment_start := arc_length * float(segment) / float(RING_SEGMENTS)
@@ -132,7 +132,9 @@ static func _add_ring_dashes(radius: float, segment: int, lateral: float, stripe
 			var a := Vector2(cos(angle_a), sin(angle_a)) * paint_radius
 			var b := Vector2(cos(angle_b), sin(angle_b)) * paint_radius
 			var tangent := Vector2(-sin((angle_a + angle_b) * 0.5), cos((angle_a + angle_b) * 0.5))
-			_add_quad(a, b, tangent, stripe_width, vertices, indices)
+			var clipped := _clip_segment(a, b, rect.grow(0.2))
+			if not clipped.is_empty():
+				_add_quad(clipped[0], clipped[1], tangent, stripe_width, vertices, indices)
 		cursor += period
 
 static func _build_radial_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
