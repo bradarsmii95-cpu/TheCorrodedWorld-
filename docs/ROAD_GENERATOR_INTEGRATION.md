@@ -9,6 +9,11 @@ The project vendors the upstream Road Generator as a pinned Git submodule.
 - Editor plugin is enabled in project.godot.
 - Android CI checks out submodules recursively before importing the project.
 
+## Current implementation
+
+- Runtime road integration and central-city detailing: Android release 0.1.40.
+- Road texture: `assets/textures/corroded_asphalt.svg` (seamless tileable asphalt).
+
 ## How it fits this prototype
 
 The pinned Road Generator is the active runtime road system. Each streamed 200 m region creates one `RoadManager` and deterministic `RoadContainer` / `RoadPoint` chains from the city-wide road descriptors. The addon generates the road surfaces, segment geometry and collision bodies; routes are clipped to region-local coordinates before their points are created. A separate lightweight overlay draws worn edge and center markings. Every road container receives the shared seamless corroded-asphalt material. The old hand-built asphalt ribbons and temporary guaranteed cross-road connectors have been removed.
