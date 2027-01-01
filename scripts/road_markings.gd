@@ -9,7 +9,7 @@ const GRID_ANGLE := 0.035
 const DISTRICT_RADII := [2400.0, 4800.0, 7200.0, 10000.0]
 const GRID_SPACINGS := [190.0, 220.0, 230.0, 260.0]
 const RING_RADII := [2400.0, 4800.0, 7200.0]
-const RING_SEGMENTS := 192
+const RING_SEGMENTS := 720
 const RADIAL_ROUTES := 8
 const DASH_LENGTH := 3.0
 const DASH_GAP := 6.0
@@ -52,19 +52,43 @@ static func _build_grid_family_paint(rect: Rect2, direction: Vector2, normal: Ve
 				continue
 			var a: Vector2 = clipped[0]
 			var b: Vector2 = clipped[1]
-			if width >= 28.0:
-				_add_solid(a, b, 0.18, 0.12, 0.0, yv, yi)
-				_add_solid(a, b, -0.18, 0.12, 0.0, yv, yi)
-				_add_dashes(a, b, 3.2, 0.12, 0.18, wv, wi)
-				_add_dashes(a, b, -3.2, 0.12, 0.18, wv, wi)
-				_add_solid(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
-				_add_solid(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
-			elif width >= 19.0:
-				_add_dashes(a, b, 0.16, 0.12, 0.18, wv, wi)
-				_add_solid(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
-				_add_solid(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
-			else:
-				_add_dashes(a, b, 0.0, 0.10, 0.18, wv, wi)
+			_add_grid_segment_paint(a, b, direction, width, normal, other_family_normal, wv, wi, yv, yi)
+
+static func _add_grid_segment_paint(a: Vector2, b: Vector2, direction: Vector2, width: float, normal: Vector2, other_family_normal: Vector2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
+	var length := a.distance_to(b)
+	if length < 0.01:
+		return
+	var cuts: Array[Vector2] = []
+	for crossing in _grid_offsets():
+		var intersection := normal * (normal.dot(a)) + other_family_normal * crossing.x
+		var along := (intersection - a).dot(direction)
+		if along < -width or along > length + width:
+			continue
+		var half_gap := (width + crossing.y) * 0.5 + 1.6
+		cuts.append(Vector2(maxf(0.0, along - half_gap), minf(length, along + half_gap)))
+	cuts.sort_custom(func(left: Vector2, right: Vector2) -> bool: return left.x < right.x)
+	var cursor := 0.0
+	for cut in cuts:
+		if cut.x > cursor + 0.05:
+			_paint_grid_piece(a + direction * cursor, a + direction * cut.x, width, wv, wi, yv, yi)
+		cursor = maxf(cursor, cut.y)
+	if cursor < length - 0.05:
+		_paint_grid_piece(a + direction * cursor, b, width, wv, wi, yv, yi)
+
+static func _paint_grid_piece(a: Vector2, b: Vector2, width: float, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
+	if width >= 28.0:
+		_add_solid(a, b, 0.18, 0.12, 0.0, yv, yi)
+		_add_solid(a, b, -0.18, 0.12, 0.0, yv, yi)
+		_add_dashes(a, b, 3.2, 0.12, 0.18, wv, wi)
+		_add_dashes(a, b, -3.2, 0.12, 0.18, wv, wi)
+		_add_solid(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
+		_add_solid(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
+	elif width >= 19.0:
+		_add_dashes(a, b, 0.16, 0.12, 0.18, wv, wi)
+		_add_solid(a, b, width * 0.5 - EDGE_INSET, 0.10, 0.22, wv, wi)
+		_add_solid(a, b, -width * 0.5 + EDGE_INSET, 0.10, 0.22, wv, wi)
+	else:
+		_add_dashes(a, b, 0.0, 0.10, 0.18, wv, wi)
 
 static func _build_ring_paint(rect: Rect2, wv: PackedVector3Array, wi: PackedInt32Array, yv: PackedVector3Array, yi: PackedInt32Array) -> void:
 	for ring_index in range(RING_RADII.size()):
